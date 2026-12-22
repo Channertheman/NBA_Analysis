@@ -91,10 +91,10 @@ def write_figure(filename: str, image: bytes) -> None:
 
 def main() -> None:
     nba_notebook = json.loads(
-        (PROJECT_ROOT / "NBA_Analysis.ipynb").read_text(encoding="utf-8")
+        (PROJECT_ROOT / "archive" / "NBA_Analysis.ipynb").read_text(encoding="utf-8")
     )
     qut_notebook = json.loads(
-        (PROJECT_ROOT / "QUT_Boostrap.ipynb").read_text(encoding="utf-8")
+        (PROJECT_ROOT / "archive" / "QUT_Boostrap.ipynb").read_text(encoding="utf-8")
     )
     OUTPUT_DIRECTORY.mkdir(parents=True, exist_ok=True)
 

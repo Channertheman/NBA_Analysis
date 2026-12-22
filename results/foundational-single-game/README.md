@@ -1,8 +1,8 @@
 # Foundational single-game figures
 
 These plainly named figures are exported from the saved outputs in
-[`NBA_Analysis.ipynb`](../../NBA_Analysis.ipynb) and
-[`QUT_Boostrap.ipynb`](../../QUT_Boostrap.ipynb). They cover Pacers at
+[`NBA_Analysis.ipynb`](../../archive/NBA_Analysis.ipynb) and
+[`QUT_Boostrap.ipynb`](../../archive/QUT_Boostrap.ipynb). They cover Pacers at
 Raptors on October 28, 2015 (game `0021500009`).
 
 ## Exploratory movement and scoring maps
