@@ -1,0 +1,9 @@
+profile,scheme,n,mean_probability,saturated_fraction,planted_rate,null_rate
+high_y_side,Balanced,100,0.616184,0.0716,0.62,0.3028
+high_y_side,Uniform,100,0.637744,0.0848,0.646,0.3028
+low_y_side,Balanced,100,0.61644,0.0852,0.6204,0.3028
+low_y_side,Uniform,100,0.676048,0.1104,0.6852,0.3028
+perimeter,Balanced,100,0.331004,0.0068,0.3296,0.3028
+perimeter,Uniform,100,0.36522,0.008,0.3652,0.3028
+reference,Balanced,100,0.625536,0.0976,0.632,0.3028
+reference,Uniform,100,0.722184,0.1604,0.7316,0.3028
