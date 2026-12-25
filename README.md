@@ -10,14 +10,39 @@ This project reconstructs Toronto Raptors possessions from SportVU ball tracking
 
 [Read the 25-source-possession comparison and final-batch atlas](results/25-source-possessions/)
 
-## Results
+## Results timeline
 
-| Study | Results |
-|---|---|
-| 25-source-possession recovery | [Comparison, final-batch atlas and summary tables](results/25-source-possessions/) |
-| Earlier eight- and ten-game simulated recovery | [Profile maps and rankings](results/qut-profile-recovery/) and [matched QUT versus spline figures](results/qut-vs-spline-profile-recovery/) |
-| QUT feasibility on two observed games | [Bounded-slack and projection maps](results/qut-method-comparison/) |
-| Foundational single-game analysis | [Movement, scoring probability and first QUT figures](results/foundational-single-game/) |
+### Foundational single-game analysis
+
+<img src="results/foundational-single-game/game-0021500009__conditional-scoring-probability__minimum-sector-visits-3__quarters-1-to-4.png" alt="Four court heatmaps show conditional scoring probability by quarter for one Raptors game." width="640">
+
+Quarter-by-quarter scoring probability maps from reconstructed Raptors possessions.
+
+[Single-game movement maps and early QUT results](results/foundational-single-game/)
+
+### QUT feasibility on observed games
+
+<img src="results/qut-method-comparison/game-0021500390__full-and-reduced-grid__bounded-slack-vs-moore-penrose-projection.png" alt="Four coefficient maps compare bounded slack and Moore–Penrose projection on full and reduced grids." width="640">
+
+Bounded-slack and projection fits on the full court grid and after low-coverage sectors were removed.
+
+[Two-game feasibility comparison](results/qut-method-comparison/)
+
+### Eight- and ten-game simulated recovery
+
+<img src="results/qut-vs-spline-profile-recovery/qut_vs_spline_paired_metrics__all100.png" alt="Paired scatterplots show that QUT had higher recovery scores and lower off-target energy in 100 matched cases." width="640">
+
+Paired recovery scores and off-target energy for QUT and thin-plate splines in the ten-game study.
+
+[Profile maps and rankings](results/qut-profile-recovery/) · [Matched estimator comparison](results/qut-vs-spline-profile-recovery/)
+
+### 25-source-possession simulations
+
+<img src="results/25-source-possessions/final-batch-reference-map-preview.png" alt="The planted reference pattern and peak-scaled QUT and spline median maps for balanced simulation 022." width="640">
+
+The planted reference pattern and recovered maps for the middle-ranked balanced example in the final batch.
+
+[Comparison across settings, final-batch atlas and summary tables](results/25-source-possessions/)
 
 ## Methods
 
