@@ -46,7 +46,7 @@ The [eight- and ten-game experiments](results/qut-profile-recovery/) explored ho
 
 **Detection.** The QUT statistic exceeded its threshold in all 3,200 planted runs and all 3,200 constant-probability runs. In this design, threshold exceedance did not distinguish a planted pattern from the null. The recovery scores describe spatial agreement with a known target. Observed-game associations alone cannot establish a causal effect of ball movement.
 
-[Study design](Simulation_construction.ipynb) · [Results and tables](results/25-source-possessions/) · [Comparison PDF](results/25-source-possessions/25_source_possession_simulation_comparison.pdf) · [Spatial atlas PDF](results/25-source-possessions/Tracking_100_Bootstrap_1000_simulation_results.pdf)
+[Study design](Simulation_construction.ipynb) · [Results and tables](results/25-source-possessions/) · [Comparison PDF](results/25-source-possessions/25_source_possession_simulation_comparison.pdf) · [All four spatial atlases](results/25-source-possessions/#reports-by-setting)
 
 ## Explore further
 
