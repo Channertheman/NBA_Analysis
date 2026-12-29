@@ -160,17 +160,23 @@ Resumed runs contribute once per repetition.
 Run \texttt{python scripts/verify\_results.py} from the repository root to check the
 cohort totals, simulation plan, paired scores and threshold counts. The report builder
 uses the stored median maps and score components. It does not refit the models.""")
-    sub("Implementation and further reading")
+    sub("Implementation")
     add(r"""\href{https://github.com/Channertheman/NBA_Analysis/tree/codex/publication-guide}{Project repository}.
-The simulation notebook defines the targets. The Python and R scripts implement the
-bootstrap and the two estimators. The repository's reproduction guide describes a
-matched example and lists the required software.
+The simulation notebook defines the targets. Python and R scripts implement the
+bootstrap and both estimators. The reproduction guide includes a matched example
+and lists the required software.""")
+    sub("Methodological references")
+    add(r"""{\small\raggedright
+Giacobino, C., Sardy, S., Diaz-Rodriguez, J., \& Hengartner, N. (2017).
+Quantile universal threshold. \emph{Electronic Journal of Statistics, 11}(2), 4701--4722.\\
+\href{https://doi.org/10.1214/17-EJS1366}{doi:10.1214/17-EJS1366}\quad
+\href{https://arxiv.org/abs/1511.05433}{Free preprint}
 
-Giacobino, Sardy, Diaz-Rodriguez and Hengartner.
-\href{https://arxiv.org/abs/1511.05433}{Quantile universal threshold for model selection}.
-
-Diaz-Rodriguez et al.
-\href{https://arxiv.org/abs/2404.04455}{Tomographic reconstruction of a disease transmission landscape via GPS recorded random paths}.""")
+Diaz-Rodriguez, J., Gomez, J. P., Orange, J. P., Burkett-Cadena, N. D., Wisely, S. M.,
+Blackburn, J. K., \& Sardy, S. (2025). Tomographic reconstruction of disease transmission
+landscapes from GPS-recorded random paths. \emph{The Annals of Applied Statistics, 19}(4), 3244--3260.\\
+\href{https://doi.org/10.1214/25-AOAS2091}{doi:10.1214/25-AOAS2091}\quad
+\href{https://arxiv.org/abs/2404.04455}{Free preprint}\par}""")
     note(r"Input file SHA-256, as recorded at simulation time\\"
          r"{\footnotesize\ttfamily eeb869560026b3c6d464573bbbe7e76e5bfab4bc7a18594819bd5a1ae48d03cf}")
 
