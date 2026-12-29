@@ -697,7 +697,8 @@ def _save_figure(fig: plt.Figure, destination: Path, *, dpi: int) -> None:
         }
         if suffix == ".png":
             save_kwargs["dpi"] = dpi
-        fig.savefig(temporary, **save_kwargs)
+        with plt.rc_context({"pdf.fonttype": 42}):
+            fig.savefig(temporary, **save_kwargs)
         os.replace(temporary, destination)
     finally:
         try:
@@ -738,14 +739,14 @@ def _make_spatial_figure(
         display_maps[(profile, "planted")] = _unit_l2(planted)
         display_maps[(profile, "qut")] = _unit_l2(qut_metrics.adjusted)
         display_maps[(profile, "spline")] = _unit_l2(spline_metrics.adjusted)
-        annotations[(profile, "planted")] = f"Supported sectors: {int(support.sum())}"
+        annotations[(profile, "planted")] = f"{int(support.sum())} sectors with a planted effect"
         annotations[(profile, "qut")] = (
-            f"Moderate {qut_metrics.moderate_score:.3f}  |  "
+            f"Recovery {qut_metrics.moderate_score:.3f}  |  "
             f"Leakage {qut_metrics.outside_energy_fraction:.1%}\n"
             f"Support cosine {qut_metrics.support_cosine:.3f}"
         )
         annotations[(profile, "spline")] = (
-            f"Moderate {spline_metrics.moderate_score:.3f}  |  "
+            f"Recovery {spline_metrics.moderate_score:.3f}  |  "
             f"Leakage {spline_metrics.outside_energy_fraction:.1%}\n"
             f"Support cosine {spline_metrics.support_cosine:.3f}"
         )
@@ -758,7 +759,7 @@ def _make_spatial_figure(
     fig, axes = plt.subplots(
         len(PROFILES),
         3,
-        figsize=(17.2, 11.4),
+        figsize=(15.5, 13.8),
         sharex=True,
         sharey=True,
     )
@@ -794,36 +795,24 @@ def _make_spatial_figure(
                 axis.set_title(method_title, fontsize=13, fontweight="semibold", pad=8)
             if column_index == 0:
                 axis.set_ylabel(
-                    f"{profile_labels[profile]}\ny bin",
+                    f"{profile_labels[profile]}\nCourt sector (y)",
                     fontsize=10,
                     fontweight="semibold",
                 )
             if row_index == len(PROFILES) - 1:
-                axis.set_xlabel("x bin", fontsize=9)
+                axis.set_xlabel("Court sector (x)", fontsize=9, labelpad=2)
             axis.text(
-                0.018,
-                0.025,
+                0.5, -0.30 if row_index == len(PROFILES) - 1 else -0.06,
                 annotations[(profile, method)],
-                transform=axis.transAxes,
-                ha="left",
-                va="bottom",
-                fontsize=8.2,
-                color="#111111",
-                bbox={
-                    "boxstyle": "round,pad=0.28",
-                    "facecolor": "white",
-                    "edgecolor": "#555555",
-                    "alpha": 0.90,
-                    "linewidth": 0.6,
-                },
-                zorder=5,
+                transform=axis.transAxes, ha="center", va="top",
+                fontsize=10.5, color="#22384b", linespacing=1.25,
             )
 
     bootstraps, possessions, samples = FROZEN_CONFIGS[config]
     fig.suptitle(
-        "Spatial profile recovery: planted signal, QUT, and spline\n"
-        f"{SCOPE_LABELS[scope]} | {config} | B={bootstraps}, "
-        f"P={possessions:,}, S={samples}",
+        "Spatial recovery in ten simulated games\n"
+        f"{SCOPE_LABELS[scope]}   /   {bootstraps} bootstraps   /   "
+        f"{possessions:,} draws per bootstrap   /   {samples} tracking samples per draw",
         fontsize=15,
         fontweight="semibold",
         y=0.991,
@@ -831,27 +820,27 @@ def _make_spatial_figure(
     )
     fig.text(
         0.5,
-        0.914,
-        "Recovered maps subtract the off-support median; all panels are unit-L2 "
-        "normalized for shape comparison. Black line = planted support.",
+        0.923,
+        "Black outlines enclose sectors with planted effects. Red indicates positive values and blue indicates negative values.",
         ha="center",
         va="center",
         fontsize=9.8,
         color="#333333",
     )
     fig.subplots_adjust(
-        left=0.09, right=0.92, top=0.855, bottom=0.06, hspace=0.34, wspace=0.12
+        left=0.08, right=0.91, top=0.865, bottom=0.135, hspace=0.44, wspace=0.11
     )
     if image is None:
         raise AssertionError("Spatial figure did not create a heatmap")
     colorbar_axis = fig.add_axes([0.935, 0.15, 0.015, 0.66])
     colorbar = fig.colorbar(image, cax=colorbar_axis)
-    colorbar.set_label("Unit-L2 map value (shape only)", fontsize=10)
+    colorbar.set_label("Relative map value (unit Euclidean norm)", fontsize=10)
     colorbar.ax.tick_params(labelsize=8)
     fig.text(
         0.5,
-        0.012,
-        "Display normalization does not affect the annotated v2 similarity or leakage metrics.",
+        0.018,
+        "We subtract the median outside the outline from each fitted map. We scale maps to unit length for display only.\n"
+        "Recovery rewards alignment with the target. Leakage is the share of squared signal outside the outline.",
         ha="center",
         va="bottom",
         fontsize=9,
@@ -869,23 +858,23 @@ def _mean_box_text(frame: pd.DataFrame, metric: str, *, percent: bool) -> str:
 
 
 def _make_paired_figure(pairs: pd.DataFrame) -> plt.Figure:
-    fig, axes = plt.subplots(1, 2, figsize=(14.8, 7.2))
+    fig, axes = plt.subplots(1, 2, figsize=(13.6, 8.4))
     panels = (
         (
             "moderately_penalized_whole_grid_cosine",
-            "Moderately penalized whole-grid cosine",
+            "Recovery score",
             "Higher is better",
             False,
-            "QUT moderate score",
-            "Spline moderate score",
+            "QUT recovery score",
+            "Spline recovery score",
         ),
         (
             "outside_energy_fraction",
-            "Outside-support energy",
+            "Leakage",
             "Lower is better",
             True,
-            "QUT outside-support energy",
-            "Spline outside-support energy",
+            "QUT leakage",
+            "Spline leakage",
         ),
     )
 
@@ -936,7 +925,11 @@ def _make_paired_figure(pairs: pd.DataFrame) -> plt.Figure:
         axis.set_ylabel(y_label, fontsize=10)
         axis.set_title(f"{title}\n{direction}", fontsize=13, fontweight="semibold")
         axis.grid(True, color="#d7d7d7", linewidth=0.65, alpha=0.75, zorder=0)
-        axis.tick_params(labelsize=9)
+        if percent:
+            from matplotlib.ticker import PercentFormatter
+            axis.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+            axis.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        axis.tick_params(labelsize=10)
         mean_box_x = 0.965 if percent else 0.035
         axis.text(
             mean_box_x,
@@ -1013,36 +1006,38 @@ def _make_paired_figure(pairs: pd.DataFrame) -> plt.Figure:
         )
         for scope in SCOPES
     ]
-    profile_legend = fig.legend(
+    fig.legend(
         handles=profile_handles,
         title="Planted profile (color)",
         loc="lower center",
-        bbox_to_anchor=(0.29, 0.015),
+        bbox_to_anchor=(0.29, 0.045),
         ncol=2,
         frameon=False,
-        fontsize=8.5,
-        title_fontsize=9,
+        fontsize=10,
+        title_fontsize=10.5,
     )
-    fig.add_artist(profile_legend)
     fig.legend(
         handles=scope_handles,
         title="Evaluation scope (marker)",
         loc="lower center",
-        bbox_to_anchor=(0.75, 0.015),
+        bbox_to_anchor=(0.75, 0.045),
         ncol=3,
         frameon=False,
-        fontsize=8.5,
-        title_fontsize=9,
+        fontsize=10,
+        title_fontsize=10.5,
     )
     fig.suptitle(
-        "QUT versus thin-plate splines across 100 matched profile-recovery cases\n"
-        "Five frozen settings × four planted profiles × five evaluation scopes",
+        "QUT and thin-plate splines across 100 matched cases",
         fontsize=15,
         fontweight="semibold",
         y=0.985,
         linespacing=1.25,
     )
-    fig.subplots_adjust(left=0.07, right=0.985, top=0.85, bottom=0.20, wspace=0.20)
+    fig.text(0.5, 0.934, "Five settings selected by QUT recovery × four planted profiles × five evaluation scopes",
+             ha="center", fontsize=12, color="#22384b")
+    fig.text(0.5, 0.016, "Each point compares the two methods for one case. Leakage is the share of squared signal outside the planted region.",
+             ha="center", fontsize=10, color="#22384b")
+    fig.subplots_adjust(left=0.075, right=0.98, top=0.84, bottom=0.235, wspace=0.22)
     return fig
 
 

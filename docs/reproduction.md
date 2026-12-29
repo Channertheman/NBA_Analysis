@@ -63,7 +63,7 @@ Inspect `run_status.json` first. Successful runs save median maps in `results.np
 
 Use 100 repetitions for each row in the run index. Set `--sampling-scheme uniform` or `--sampling-scheme balanced_threat_time` as appropriate. Use a distinct output directory for each row and scheme. Keep the default 1,000 calibration draws. The [queue runner](../scripts/run_simulation_queue.py) and [resume script](../scripts/resume_simulation_queue.py) support longer batches. The [sampling comparison](../scripts/compare_sampling_runs.py) reads completed uniform and balanced queues for one setting.
 
-The repository includes attempt-level metrics and summaries. Full fitted arrays, logs and checkpoint directories stay local. The run index records the original directory names for provenance. The [four setting reports and cross-setting comparison](../results/25-source-possessions/#reports-by-setting) are saved PDFs.
+The repository includes attempt-level metrics and summaries. Full fitted arrays, logs and checkpoint directories stay local. The run index records the original directory names for provenance. The [four setting reports and cross-setting comparison](../results/25-source-possessions/#reports-by-setting) can be rebuilt from the [LaTeX sources and saved maps](../reports/) without fitting the models again.
 
 ### Earlier simulation studies
 

@@ -1,0 +1,33 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[left=0.88in,right=0.88in,top=0.88in,bottom=0.86in,headheight=15pt,headsep=15pt,footskip=30pt]{geometry}
+\usepackage{amsmath,unicode-math,graphicx,booktabs,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{HTML}{142D43}
+\definecolor{teal}{HTML}{006964}
+\definecolor{muted}{HTML}{435B70}
+\definecolor{tint}{HTML}{E9F3F2}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,bookmarksopen=true,pdftitle={\reporttitle}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries\color{teal} SPATIAL RECONSTRUCTION OF NBA GAMES}
+\fancyhead[R]{\small\sffamily\color{muted}\setting}
+\fancyfoot[L]{\small\sffamily\color{muted} Toronto Raptors \quad / \quad Spatial recovery study}
+\fancyfoot[R]{\sffamily\bfseries\color{teal}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{1.25}
+\setlength{\emergencystretch}{2em}
+\raggedbottom\setlength{\abovedisplayskip}{9pt}\setlength{\belowdisplayskip}{9pt}
+\newcommand{\sheet}[2]{\clearpage\pdfbookmark[0]{#2}{pg#1}%
+{\color{teal}\sffamily\bfseries\small #1}\par\vspace{-2pt}%
+{\color{ink}\LARGE\bfseries #2\par}\vspace{3pt}}
+\newcommand{\sub}[1]{\par\medskip{\color{teal}\sffamily\large\bfseries #1}\par\nobreak}
+\newcommand{\note}[1]{\par{\small\color{muted}#1\par}}
+\newcommand{\keypoint}[1]{\par\medskip\begingroup\setlength{\fboxsep}{10pt}%
+\colorbox{tint}{\parbox{\dimexpr\linewidth-2\fboxsep}{\color{ink}#1}}\endgroup\par}
+\newcommand{\triplet}[3]{\makebox[.322\linewidth][c]{#1}\hfill\makebox[.322\linewidth][c]{#2}\hfill\makebox[.322\linewidth][c]{#3}\par}
+\newcommand{\atlasrow}[5]{\par\nointerlineskip\includegraphics[width=\linewidth,page=#1]{maps.pdf}\par\nobreak\vspace{-4pt}%
+{\sffamily\footnotesize\triplet{\textbf{#2th} percentile \enspace ID #3}{#4}{#5}}\vspace{1pt}}
+\begin{document}
+\color{ink}
+\input{body.tex}
+\end{document}

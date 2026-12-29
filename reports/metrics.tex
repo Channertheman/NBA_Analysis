@@ -1,0 +1,29 @@
+The outcome model assigns a probability to a possession. The fitted models return log-odds coefficients for each sector. We compare the \textbf{shape} of each fitted map with the planted pattern, so their magnitudes need not be on the same scale.
+
+\sub{1 \quad Center the recovered map}
+Let $a_j$ be the planted effect in sector $j$ and $S=\{j:a_j\ne 0\}$ the planted region. At each of the 200 sectors, take the median coefficient over $B=1{,}000$ bootstrap fits. Use the median outside $S$ as the background level.
+{\large\[
+  m_j=\operatorname{median}_{b=1,\ldots,B}\widehat\beta^{(b)}_j,
+  \qquad r_j=m_j-\operatorname{median}_{k\notin S}m_k .
+\]}
+The vector $r$ contains the adjusted coefficients. The target $a$ stays unchanged.
+
+\sub{2 \quad Measure alignment and leakage}
+{\large\[
+ C=\frac{\sum_j a_j r_j}{\sqrt{\sum_j a_j^2}\sqrt{\sum_j r_j^2}},
+ \qquad
+ L=\frac{\sum_{j\notin S} r_j^2}{\sum_j r_j^2}.
+\]}
+\textbf{Whole-grid cosine} $C$ ranges from $-1$ to $1$. A value of $1$ means the patterns point in the same direction. The support cosine uses only sectors in $S$.
+
+\textbf{Leakage} $L$ measures the share of squared signal outside $S$. A value of $0.30$ means 30\% lies outside the planted region. Smaller is better. The code assigns zero when a denominator vanishes.
+
+\sub{3 \quad Calculate the recovery score}
+{\large\[
+ \underbrace{R=\max(0,C)\,(1-L)}_{\text{Primary (moderate) score}}
+ \qquad\qquad
+ \underbrace{R_{\mathrm{light}}=\max(0,C)\sqrt{1-L}}_{\text{Lighter penalty}}
+\]}
+Both scores range from zero to one. Both give zero credit to negative alignment. The primary score penalizes leakage more strongly.
+
+\keypoint{\textbf{Worked example.} If $C=0.80$ and $L=0.25$, three quarters of the fitted energy lies inside the planted region. The primary recovery score is $0.80\times0.75=0.60$.}

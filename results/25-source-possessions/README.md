@@ -21,7 +21,7 @@ The [cross-setting comparison (PDF)](25_source_possession_simulation_comparison.
 
 Each setting uses 25 distinct source possessions per repetition and **1,000 bootstrap replicates per condition**. The 500 or 1,000 in the filenames counts possession draws within each bootstrap. Each method has 800 attempts across four profiles, two sampling schemes and 100 repetitions. Each attempt covers both outcome conditions.
 
-The 50 × 500 PDF is the revised minimal-settings report. Its source notes refer to the original local run folders. The [run index](source-runs.csv) maps all four reports to the simulation plan.
+Page 3 of each supplement defines the recovery score and works through an example. The [run index](source-runs.csv) maps all four settings to the simulation plan. The [LaTeX template and build instructions](../../reports/) explain how to regenerate the reports from saved results.
 
 ## Which repetitions enter each comparison?
 
