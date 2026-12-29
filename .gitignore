@@ -12,34 +12,32 @@ __pycache__/
 *.py[cod]
 /testing.ipynb
 
-# Generated profile-simulation artifacts; keep only compact final summaries.
+# Generated intermediates and superseded inputs
+/archive/multi_game_data.csv
+/Data/cleaned_df.pkl
+/multi_game_data/court.jpg
+
+# Track only the summaries used by the earlier recovery studies.
 /profile_sim_results/**
 !/profile_sim_results/**/
-!/profile_sim_results/**/all_profiles_qut_summary.csv
-!/profile_sim_results/**/individual_profile_summary.csv
-!/profile_sim_results/**/representative_map_similarity.csv
-!/profile_sim_results/**/performance_ranking_overall.csv
-!/profile_sim_results/**/performance_ranking_by_profile.csv
-!/profile_sim_results/**/ranking_overall.csv
-!/profile_sim_results/**/ranking_by_profile.csv
-!/profile_sim_results/**/targeted_b500_p01000_s100_summary.csv
-!/profile_sim_results/**/selected_top5_plus_b500_summary.csv
+!/profile_sim_results/tables/*_games/ranking_*.csv
+!/profile_sim_results/nested_maps/*/representative_map_similarity.csv
+!/profile_sim_results/spline_comparison/games10_top5_tp_k20/spline_gcv/performance_ranking_overall.csv
+!/profile_sim_results/spline_comparison/games10_top5_tp_k20/spline_gcv/representative_map_similarity.csv
+!/profile_sim_results/sweeps/*_baseline0.10_*_plan*/all_profiles_qut_summary.csv
+!/profile_sim_results/sweeps/*_baseline0.10_*_plan*/targeted_b500_p01000_s100_summary.csv
+!/profile_sim_results/sweeps/*_baseline0.10_*_plan*/selected_top5_plus_b500_summary.csv
+!/profile_sim_results/individual_profile_like/*_baseline0.10_*_profiles*/individual_profile_summary.csv
+!/profile_sim_results/README.md
 
-# Archived generated presentations remain local, including compact summaries.
-/profile_sim_results/heatmaps/archive/**
+# Earlier rankings are superseded by profile_sim_results/tables/.
+/results/qut-profile-recovery/simulated-games-*/rankings/
 
-# Superseded reference-only output from the earlier run.
-/profile_sim_results/representative_maps/games10_trajectory142_outcome242_baseline0.00/representative_map_similarity.csv
-
-# Superseded baseline-0.10 outputs created before profile fingerprinting.
-/profile_sim_results/individual_profile_like/games10_possessions92_source4370615271_grid20x10_trajectory142_outcome242_baseline0.10_mc100_alpha0.05_min100/individual_profile_summary.csv
-/profile_sim_results/representative_maps/games10_possessions92_source4370615271_grid20x10_trajectory142_outcome242_baseline0.10_mc100_alpha0.05_min100/representative_map_similarity.csv
-/profile_sim_results/sweeps/games10_possessions92_source4370615271_grid20x10_trajectory142_outcome242_baseline0.10_mc100_alpha0.05_min100/all_profiles_qut_summary.csv
-
-# Superseded one-factor outputs; the nested Cartesian plan has its own tag.
-/profile_sim_results/representative_maps/games10_possessions92_source4370615271_grid20x10_trajectory142_outcome242_baseline0.10_mc100_alpha0.05_min100_profiles2b1671cb4b/representative_map_similarity.csv
-/profile_sim_results/sweeps/games10_possessions92_source4370615271_grid20x10_trajectory142_outcome242_baseline0.10_mc100_alpha0.05_min100_profiles2b1671cb4b/all_profiles_qut_summary.csv
-
-# Local report builds and working files.
+# Local report builds and working files
 /output/
 /tmp/
+/.venv/
+/results/minimal-settings-summary/
+/results/recovery-comparison-balanced020/
+/results/recovery-comparison-sustained004/
+/results/repeated-simulation-charts/

@@ -56,11 +56,7 @@ simulations and 500 bootstrap datasets:
 | Quarter 3 | 14.0648 | 80.9860 | [78.6891, 93.7642] | 0 / 250 |
 | Quarter 4 | 16.1653 | 72.7193 | [68.3480, 84.6769] | 0 / 250 |
 
-The observed statistic exceeded the null threshold in the full-game and all
-four quarter runs. Quarter 3 had the largest observed `lambda_max`, followed
-by quarter 4, supporting the earlier visual impression of stronger
-second-half spatial structure. These are finite single-game resampling results,
-not evidence that the same quarter pattern holds generally.
+The observed statistic exceeded the threshold in all five runs. Quarter 3 had the largest observed `lambda_max`, followed by quarter 4. These are descriptive comparisons within one game. The [later null experiments](methods.md#interpreting-the-null-comparison) show why threshold exceedance alone needs a separate calibration check.
 
 The pointwise bootstrap maps showed that non-constant spatial structure
 remained after applying the QUT penalty. This first implementation relied on

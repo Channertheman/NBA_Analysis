@@ -1,13 +1,14 @@
-# Methods and reproduction
+# Methods and data
 
-## Research workflow
+[Research timeline](../README.md) · [Reproduction guide](reproduction.md) · [Earlier results](earlier-findings.md) · [25-possession results](../results/25-source-possessions/)
 
-1. [Reconstruct and audit possessions](../multi_game_data/multi_game_analysis.ipynb). Correct possession clocks, reconcile outcomes with play-by-play, join tracking moments to corrected intervals and normalize attacking direction.
-2. [Estimate spatial associations](../projections.ipynb). Bin the half-court into a 20 × 10 grid and fit total-variation logistic models at the Quantile Universal Threshold (QUT). The feasibility comparison uses bounded slack and Moore-Penrose projection on both the full grid and a reduced grid.
-3. [Validate recovery under known spatial effects](../results/25-source-possessions/). The latest study draws 25 source possessions per repetition, plants scoring profiles and compares QUT with thin-plate splines across two sampling schemes and four bootstrap settings. The [earlier simulation notebook](../profile_sims.ipynb) covers the eight- and ten-game studies.
-4. [Explore defensive movement](../defense_testing.ipynb). The six-game analysis uses the [defense analysis module](../defense_analysis.py) and corrected possession mapping.
+## From tracking frames to a scoring model
 
-The logit maps measure exploratory spatial associations. Recovery experiments use known simulated effects to evaluate spatial alignment and leakage outside the planted sectors.
+In the [single-game reconstruction](../archive/NBA_Analysis.ipynb), we join the ball's location to the team in possession and the scoring outcome. We align attacking direction, divide the court into a 20 × 10 grid and count a sector once per visiting possession. A goal of the exploratory maps is to find areas with enough visits to interpret a scoring rate. The quarter maps require at least three visits from distinct possessions.
+
+The [first QUT fits](../archive/QUT_Boostrap.ipynb) model whether a possession scores any points. Each design row records which sectors appear in a sampled trajectory. The coefficients act on the log-odds scale. Total variation sums the absolute differences between adjacent coefficients along the two grid axes. The Quantile Universal Threshold (QUT) sets the penalty from a simulated null distribution.
+
+The bootstrap resamples possessions, then tracking positions within each draw. A large number of draws can reuse the same possession many times. Pointwise intervals describe each sector separately. They do not provide simultaneous coverage of the whole court.
 
 ## Data cleaning and the analysis cohort
 
@@ -53,56 +54,29 @@ building it into the primary sample. The notebook writes the primary and both
 sensitivity datasets as separately named CSV files in
 [`multi_game_data/`](../multi_game_data/).
 
+The scoring rate is the share of distinct possessions with at least one point. The numerators are 454, 442 and 425 in table order. The [file guide](../multi_game_data/) distinguishes these exports from the earlier 758-possession input.
+
+## Feasibility of the QUT calculation
+
+The [two-game comparison](../projections.ipynb) asks whether the null gradient `g` can be written as `Dᵀw`, where `D` takes differences across neighboring sectors. Bounded slack permits each component of the residual to be at most 10⁻⁷ in magnitude. The projection matrix `Dᵀ(Dᵀ)⁺`, using a Moore–Penrose pseudoinverse, replaces the gradient with its closest representable value.
+
+Each game uses the same bootstrap samples for both approaches. The reduced grid applies coverage and feasibility checks, starting with sectors having fewer than ten observations. The [reported estimates](earlier-findings.md#qut-feasibility-comparison) agree to the displayed precision within each grid. Agreement in these games does not establish equivalence for other designs.
 
 ## 25-source-possession simulation design
 
-The experiment uses the sustained-crossing sensitivity cohort of 820 Raptors possessions. It holds source labels fixed within a repetition, runs 1,000 bootstraps per repetition, and crosses two tracking resolutions (50 and 100 samples) with two numbers of possession draws per bootstrap (500 and 1,000). It repeats each profile and sampling scheme 100 times per setting. Balanced sampling alternates 13/12 and 12/13 allocations across possessions above and below a 20% time threshold in the planted positive sectors.
+The [earlier experiments](earlier-findings.md#profile-recovery-simulations) varied the number of simulated games. The subsequent experiment holds the source sample at **25 distinct possessions** drawn without replacement from the 820-possession sustained-crossing cohort.
 
-The estimators are total-variation logistic fitting at QUT (alpha 0.05) and thin-plate splines (mgcv, k = 20, GCV.Cp). Recovery is evaluated on the median coefficient map after centering it on the off-support median. The primary score multiplies the nonnegative whole-grid cosine by one minus the share of squared map energy outside the planted support. [Matched estimates, completion and null diagnostics](../results/25-source-possessions/).
+1. **Choose a profile and sample trajectories.** The four maps are reference, high-y side, low-y side and perimeter. Uniform sampling uses the full pool. Balanced sampling splits possessions by whether at least 20% of recorded frames lie in positive-effect sectors. The high and low groups contribute 13 and 12 possessions on odd repetition IDs and 12 and 13 on even IDs.
+2. **Generate outcomes.** Each distinct positive sector visited adds 0.04 to a baseline probability of 0.30. Negative perimeter sectors subtract 0.05 each. Probabilities are clipped to [0, 1]. The null condition fixes the probability at 0.30. Both conditions use the same uniform random draw per source possession. Its binary labels stay fixed across bootstraps.
+3. **Resample.** For each profile and scheme, 100 repetition IDs recur at four settings. Each of 1,000 bootstraps draws 500 or 1,000 possessions and 50 or 100 tracking positions per drawn possession, with replacement at both levels. The same repetition under different schemes can use different trajectories.
+4. **Fit both estimators.** Within a setting, both methods receive the same bootstrap design and outcomes. QUT uses 1,000 internal null draws on the first bootstrap of each condition at nominal α = 0.05. Subsequent fits reuse the penalty. The spline model uses a thin-plate basis with 20 basis functions, GCV.Cp smoothing and no separate intercept.
+5. **Score the median map.** Subtract the median coefficient outside the planted region. Let `C` be the cosine similarity of that centered map to the target over all 200 sectors, and `L` the fraction of centered squared energy outside sectors with nonzero planted effects. The moderate recovery score is `max(0, C) × (1 − L)`. Larger scores indicate closer agreement. The target is known only in simulation.
 
-## Running the notebooks
+[Profile definitions](../Simulation_construction.ipynb) · [Python fitting](../scripts/simulation_factorial.py) · [R spline model](../scripts/simulation_factorial_splines.R) · [Score implementation](../scripts/plot_qut_vs_splines.py)
 
-Start Jupyter from the repository root. The active notebooks use the project files in the root and the multi-game directory. Use the repository root as the kernel working directory for the archived notebooks. Until the environment is pinned in a lock file, the principal
-Python dependencies are Jupyter, NumPy, pandas, SciPy, scikit-learn,
-Matplotlib, seaborn, CVXPY, tqdm, and Pillow. A typical setup is:
+### Interpreting the null comparison
 
-```powershell
-python -m pip install jupyter numpy pandas scipy scikit-learn matplotlib seaborn cvxpy clarabel ecos scs tqdm pillow
-jupyter lab
-```
-
-For the updated path through the project, read or run the multi-game cleaning
-notebook first, then the projection comparison, and finally the profile
-simulations. The projection and simulation cells are computationally
-expensive; their saved notebook outputs and published CSV/PNG results can be
-inspected without rerunning them.
-
-After simulation artifacts exist locally, rebuild the audience-facing result
-tree with:
-
-```powershell
-python scripts/export_public_results.py
-```
-
-The saved projection-comparison figures can be re-extracted without rerunning
-the expensive model fits:
-
-```powershell
-python scripts/export_projection_figures.py
-```
-
-The foundational single-game figures use the same lightweight extraction
-approach:
-
-```powershell
-python scripts/export_foundational_figures.py
-```
-
-Raw SportVU JSON files are intentionally ignored by Git. Place the single-game
-file at the repository root and the ten multi-game files in
-`multi_game_data/`, using the game-ID filenames expected by the notebooks.
-The tracked possession CSVs document those IDs.
-
+The simulated null generates one outcome per source possession. Resampling the same 25 labels creates dependence among bootstrap draws. The [internal calibration](../funcs.py) generates fresh responses for the rows of the resampled design using a fitted model with a common coefficient across sectors. Its fitted probability can vary with the number of sectors visited. These are different reference distributions. The saved threshold was exceeded under both conditions in every QUT attempt. The experiment supports a descriptive comparison of recovery conditional on completion. It cannot support a claim of calibrated detection at the nominal level.
 
 ## Data lineage and limitations
 
@@ -110,9 +84,8 @@ The tracked possession CSVs document those IDs.
 - The earlier ten-game simulation sampled 920 trajectories from a 758-possession legacy pool and reused source trajectories. Its eight-game counterpart used 736 trajectories without replacement.
 - Tracking coverage, possession construction, bin resolution and finite Monte Carlo budgets limit interpretation.
 
-The original tracking files are available through the community
-[SportVU Logs archive](https://github.com/linouk23/NBA-Player-Movements/tree/master). Possession
-parsing was adapted from
-[Ryan Davis's NBA play-by-play parser](https://github.com/rd11490/NBA_Tutorials/tree/master/analyze_play_by_play).
-The reconstruction and QUT methodology were inspired by the
-[tomographic reconstruction paper](https://arxiv.org/pdf/2404.04455).
+### Sources and methodological references
+
+- [SportVU tracking archive](https://github.com/linouk23/NBA-Player-Movements) and [play-by-play parsing code adapted from Ryan Davis](https://github.com/rd11490/NBA_Tutorials/tree/master/analyze_play_by_play). The [season play-by-play file](../nbastats_2015.csv) and possession tables are included in the repository.
+- Giacobino, Sardy, Diaz-Rodriguez and Hengartner. [Quantile universal threshold for model selection](https://arxiv.org/abs/1511.05433).
+- Diaz-Rodriguez et al. [Tomographic reconstruction of a disease transmission landscape via GPS recorded random paths](https://arxiv.org/abs/2404.04455). This work motivated the use of trajectory data for spatial reconstruction.

@@ -1,53 +1,55 @@
-# Spatial Reconstruction of NBA Games
+# Spatial reconstruction of NBA games
 
-This project reconstructs Toronto Raptors possessions from SportVU ball tracking and play-by-play. It estimates spatial associations between ball movement and scoring, then checks recovery against known scoring profiles in simulations.
+**Can the path of the ball tell us where a possession becomes more likely to end in a score?** We reconstruct Toronto Raptors possessions from SportVU tracking and play-by-play, then estimate how visiting each court sector relates to scoring. In simulations we keep the real trajectories and assign outcomes from a known probability map. This lets us check whether the fitted map recovers the pattern we planted.
 
-## Findings
+[Research timeline](#research-timeline) · [Methods and data](docs/methods.md) · [Simulation results](results/25-source-possessions/) · [Reproduction guide](docs/reproduction.md)
 
-- **25-source-possession simulations.** QUT had the higher median paired recovery score in all 32 profile, sampling and bootstrap groups. It completed 3,200 of 3,200 attempts. Thin-plate splines completed 2,687 of 3,200.
-- **Bootstrap budget.** Doubling possession draws from 500 to 1,000 lowered median paired QUT recovery at both tracking resolutions. Doubling tracking samples from 50 to 100 made little difference to the pooled paired score.
-- **Signal detection.** The saved QUT threshold was exceeded in all 3,200 planted runs and all 3,200 constant-probability null runs. The study compares how well the estimators recover a known spatial pattern. Threshold exceedance did not distinguish the two conditions.
+## Research timeline
 
-[Read the 25-source-possession comparison and final-batch atlas](results/25-source-possessions/)
+### 1. Reconstruct one game and build spatial features
 
-## Results timeline
+The first case study follows Indiana at Toronto on October 28, 2015. We match tracking frames to possession clocks, orient attacks toward the same basket and record which of 200 court sectors the ball visits. In the quarter maps, each colored sector shows the fraction of visiting possessions that scored. A possession can visit several sectors.
 
-### Foundational single-game analysis
+[Data sources](docs/methods.md#data-lineage-and-limitations) · [Reconstruction notebook](archive/NBA_Analysis.ipynb) · [Movement and scoring maps](results/foundational-single-game/#exploratory-movement-and-scoring-maps)
 
-<img src="results/foundational-single-game/game-0021500009__conditional-scoring-probability__minimum-sector-visits-3__quarters-1-to-4.png" alt="Four court heatmaps show conditional scoring probability by quarter for one Raptors game." width="640">
+<img src="results/foundational-single-game/game-0021500009__conditional-scoring-probability__minimum-sector-visits-3__quarters-1-to-4.png" width="680" alt="Quarter-by-quarter scoring rates in sectors visited by at least three Toronto possessions in game 0021500009.">
 
-Quarter-by-quarter scoring probability maps from reconstructed Raptors possessions.
+### 2. Fit the first spatial model and bootstrap possessions
 
-[Single-game movement maps and early QUT results](results/foundational-single-game/)
+A logistic model links sector visits to the chance of scoring. A total variation penalty encourages neighboring sectors to have similar coefficients. The **Quantile Universal Threshold (QUT)** sets the penalty using simulated null outcomes. Resampling possessions and tracking positions shows how much the fitted map varies.
 
-### QUT feasibility on observed games
+[First QUT notebook](archive/QUT_Boostrap.ipynb) · [Bootstrap maps](results/foundational-single-game/#initial-qut-outputs) · [Single-game estimates](docs/earlier-findings.md#first-qut-observations)
 
-<img src="results/qut-method-comparison/game-0021500390__full-and-reduced-grid__bounded-slack-vs-moore-penrose-projection.png" alt="Four coefficient maps compare bounded slack and Moore–Penrose projection on full and reduced grids." width="640">
+### 3. Reconcile ten games and examine exclusions
 
-Bounded-slack and projection fits on the full court grid and after low-coverage sectors were removed.
+The [first half-court filter](docs/earlier-findings.md#movement-and-conditional-probability-observations) removed seven non-scoring possessions and two scoring possessions in the opening game. That imbalance prompted a closer look at who gets counted. Across ten games, we corrected possession boundaries and scoring labels, then compared the **882 possessions with tracking coverage** with two more restrictive cohorts.
 
-[Two-game feasibility comparison](results/qut-method-comparison/)
+[Cleaning notebook](multi_game_data/multi_game_analysis.ipynb) · [Cohort audit](docs/methods.md#cleaning-audit) · [Which CSV to use](multi_game_data/)
 
-### Eight- and ten-game simulated recovery
+### 4. Compare bounded slack and projection
 
-<img src="results/qut-vs-spline-profile-recovery/qut_vs_spline_paired_metrics__all100.png" alt="Paired scatterplots show that QUT had higher recovery scores and lower off-target energy in 100 matched cases." width="640">
+The QUT calculation requires solving a system of linear equations. We compared allowing a small residual with projecting the gradient onto the space the system can represent. In two games, the methods agreed to the reported precision on each grid. The reduced grid omits sectors marked with an X.
 
-Paired recovery scores and off-target energy for QUT and thin-plate splines in the ten-game study.
+[Feasibility notebook](projections.ipynb) · [Numerical comparison](docs/earlier-findings.md#qut-feasibility-comparison) · [Both games](results/qut-method-comparison/)
 
-[Profile maps and rankings](results/qut-profile-recovery/) · [Matched estimator comparison](results/qut-vs-spline-profile-recovery/)
+<img src="results/qut-method-comparison/game-0021500390__full-and-reduced-grid__bounded-slack-vs-moore-penrose-projection.png" width="680" alt="Game 0021500390. Slack and projection give similar coefficient maps within both the full and reduced grid.">
 
-### 25-source-possession simulations
+### 5. Test recovery of planted scoring patterns
 
-<img src="results/25-source-possessions/final-batch-reference-map-preview.png" alt="The planted reference pattern and peak-scaled QUT and spline median maps for balanced simulation 022." width="640">
+The [eight- and ten-game experiments](results/qut-profile-recovery/) explored how resampling choices affect recovery. The [matched spline comparison](results/qut-vs-spline-profile-recovery/) used five settings selected by QUT performance. The subsequent study drew **25 distinct possessions** per repetition from the 820-possession sustained-crossing cohort and compared four planted patterns, two sampling schemes and four resampling settings.
 
-The planted reference pattern and recovered maps for the middle-ranked balanced example in the final batch.
+<img src="results/25-source-possessions/final-batch-reference-map-preview.png" width="680" alt="Planted reference pattern alongside peak-scaled QUT and spline estimates for balanced repetition 022, with 100 tracking samples and 1,000 possession draws.">
 
-[Comparison across settings, final-batch atlas and summary tables](results/25-source-possessions/)
+*Balanced repetition 022, selected at the median of mean whole-grid cosine. Each map uses its own peak for display. In this example the spline scored 0.318 and QUT scored 0.235. The comparison below uses all matched completions.*
 
-## Methods
+**Recovery.** The median paired difference in recovery score favored QUT in all 32 groups. Of 3,200 attempts per method, QUT completed 3,200 and splines completed 2,687. The paired comparison excludes the 513 spline failures. Repetition IDs recur across settings.
 
-The workflow reconstructs and audits possessions, bins the half-court into a 20 × 10 grid and fits a total-variation logistic model at the Quantile Universal Threshold (QUT). Planted-profile experiments measure spatial alignment and how much fitted map energy falls outside the planted sectors.
+**Detection.** The QUT statistic exceeded its threshold in all 3,200 planted runs and all 3,200 constant-probability runs. In this design, threshold exceedance did not distinguish a planted pattern from the null. The recovery scores describe spatial agreement with a known target. Observed-game associations alone cannot establish a causal effect of ball movement.
 
-- [Methods, cohort audit and reproduction guide](docs/methods.md)
-- [Earlier findings and supporting figures](docs/earlier-findings.md)
-- [Archived notebooks and superseded export](archive/)
+[Study design](Simulation_construction.ipynb) · [Results and tables](results/25-source-possessions/) · [Comparison PDF](results/25-source-possessions/25_source_possession_simulation_comparison.pdf) · [Spatial atlas PDF](results/25-source-possessions/Tracking_100_Bootstrap_1000_simulation_results.pdf)
+
+## Explore further
+
+- [Results by research stage](results/) links the figures, rankings and reports.
+- [Reproduce the analysis](docs/reproduction.md) explains which checks run from a clone and which require external data or local checkpoints.
+- [Player tracking](archive/player_eda.ipynb) and [defensive movement](defense_testing.ipynb) explore related questions outside the five-stage study.

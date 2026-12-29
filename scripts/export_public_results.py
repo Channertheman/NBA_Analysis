@@ -211,9 +211,11 @@ def write_collection_readme(
 
     readme = f"""# QUT profile recovery: {collection.simulated_games} simulated games
 
-This directory presents the profile-recovery results in names intended for
-people browsing the project. Machine-generated checkpoints and caches remain
-under `profile_sim_results/`.
+[All studies](../) · [Overall ranking](../../../profile_sim_results/tables/{collection.simulated_games}_games/ranking_overall.csv) · [Ranking by profile](../../../profile_sim_results/tables/{collection.simulated_games}_games/ranking_by_profile.csv) · [Heatmap index](heatmap-index.csv)
+
+The table ranks settings by mean moderate recovery score. The original overview
+plots labeled `penalized-profile-similarity` show the nonnegative whole-grid
+cosine before the additional leakage penalty. [Score definitions](../../../docs/earlier-findings.md#profile-recovery-simulations)
 
 ## Run summary
 
@@ -225,7 +227,7 @@ under `profile_sim_results/`.
 - Profiles: reference, high-y-side, low-y-side, and perimeter
 - Evaluation scopes: full game and quarters 1 through 4
 
-{curation_note} The overview plots and the complete ranking tables are included.
+{curation_note}
 Gray `NA` cells in overview plots denote configurations that were not run.
 
 ## Published detailed configurations
@@ -238,8 +240,6 @@ Gray `NA` cells in overview plots denote configurations that were not run.
 
 - `heatmaps/`: plots grouped first by spatial profile and then bootstrap count.
 - `heatmap-index.csv`: searchable index of every published PNG.
-- `rankings/overall.csv`: all completed configurations ranked across profiles.
-- `rankings/by-profile.csv`: all completed configurations ranked within profile.
 
 A detailed filename such as
 `possessions-per-bootstrap-01000__samples-per-possession-0250.png` describes
@@ -252,10 +252,9 @@ possessions per game.
 
 def export_collection(collection: Collection) -> tuple[int, int]:
     manifest_path = collection.source_directory / "plot_manifest.csv"
-    ranking_directory = collection.source_directory / "summaries"
-    overall_source = ranking_directory / "performance_ranking_overall.csv"
-    by_profile_source = ranking_directory / "performance_ranking_by_profile.csv"
-    required_files = (manifest_path, overall_source, by_profile_source)
+    ranking_directory = PROJECT_ROOT / "profile_sim_results" / "tables" / f"{collection.simulated_games}_games"
+    overall_source = ranking_directory / "ranking_overall.csv"
+    required_files = (manifest_path, overall_source)
     missing_files = [path for path in required_files if not path.is_file()]
     if missing_files:
         missing = "\n".join(str(path) for path in missing_files)
@@ -268,9 +267,7 @@ def export_collection(collection: Collection) -> tuple[int, int]:
     )
 
     public_directory = RESULTS_ROOT / collection.public_name
-    if public_directory.exists():
-        shutil.rmtree(public_directory)
-    public_directory.mkdir(parents=True)
+    public_directory.mkdir(parents=True, exist_ok=True)
 
     index_rows: list[dict[str, str | int]] = []
     detailed_count = 0
@@ -333,10 +330,6 @@ def export_collection(collection: Collection) -> tuple[int, int]:
         )
 
     write_heatmap_index(public_directory / "heatmap-index.csv", index_rows)
-    ranking_output = public_directory / "rankings"
-    ranking_output.mkdir()
-    shutil.copy2(overall_source, ranking_output / "overall.csv")
-    shutil.copy2(by_profile_source, ranking_output / "by-profile.csv")
     write_collection_readme(collection, public_directory, selected_rows)
     return detailed_count, overview_count
 
@@ -352,17 +345,20 @@ def write_results_readme(collection_counts: list[tuple[Collection, int, int]]) -
 
     readme = f"""# QUT profile-recovery results
 
-These are the curated, audience-facing outputs from the profile-simulation
-study. Results are separated by simulated-game count, and every numerical
-component of a path is labeled with what it counts.
+[Research timeline](../../README.md) · [Score definitions](../../docs/earlier-findings.md#profile-recovery-simulations) · [Matched spline comparison](../qut-vs-spline-profile-recovery/) · [25-possession study](../25-source-possessions/)
+
+The earlier simulations drew trajectories from a historical pool of 758 possessions.
+Eight games used 736 trajectories without replacement. Ten games used 920
+trajectories and reused some possessions. Both studies used a 10% baseline scoring probability.
 
 | Study | Possessions per game | Detailed heatmaps | Overview heatmaps |
 |---|---:|---:|---:|
 {chr(10).join(collection_rows)}
 
-Each study directory contains complete CSV rankings, a searchable heatmap
-index, run documentation, and selected PNGs. The full generated collections
-and resumable simulation artifacts remain local under `profile_sim_results/`.
+Each study links to its [current rankings](../../profile_sim_results/), ordered
+by mean moderate recovery score. The archived maps retain the original labels.
+For eight games, the added leakage penalty changes the top setting from 50
+to 100 bootstraps at 1,000 draws and 250 tracking samples.
 
 ## Profile names
 
@@ -374,8 +370,7 @@ and resumable simulation artifacts remain local under `profile_sim_results/`.
 ## Overview metrics
 
 - `support-region-similarity`: similarity within the intended profile region.
-- `penalized-profile-similarity`: similarity penalized for recovered signal
-  outside the intended profile.
+- `penalized-profile-similarity`: nonnegative whole-grid cosine, before the additional leakage penalty.
 - `off-profile-energy`: the recovered fraction outside the intended profile.
 """
     (RESULTS_ROOT / "README.md").write_text(readme, encoding="utf-8")

@@ -1,8 +1,10 @@
 # QUT profile recovery: 10 simulated games
 
-This directory presents the profile-recovery results in names intended for
-people browsing the project. Machine-generated checkpoints and caches remain
-under `profile_sim_results/`.
+[All studies](../) · [Overall ranking](../../../profile_sim_results/tables/10_games/ranking_overall.csv) · [Ranking by profile](../../../profile_sim_results/tables/10_games/ranking_by_profile.csv) · [Heatmap index](heatmap-index.csv)
+
+The table ranks settings by mean moderate recovery score. The original overview
+plots labeled `penalized-profile-similarity` show the nonnegative whole-grid
+cosine before the additional leakage penalty. [Score definitions](../../../docs/earlier-findings.md#profile-recovery-simulations)
 
 ## Run summary
 
@@ -14,7 +16,7 @@ under `profile_sim_results/`.
 - Profiles: reference, high-y-side, low-y-side, and perimeter
 - Evaluation scopes: full game and quarters 1 through 4
 
-The detailed heatmaps are a curated export: the five highest-ranked overall configurations plus the 500-bootstrap comparison. The overview plots and the complete ranking tables are included.
+The detailed heatmaps are a curated export: the five highest-ranked overall configurations plus the 500-bootstrap comparison.
 Gray `NA` cells in overview plots denote configurations that were not run.
 
 ## Published detailed configurations
@@ -23,8 +25,8 @@ Gray `NA` cells in overview plots denote configurations that were not run.
 |---:|---:|---:|---:|---|
 | 1 | 50 | 2,500 | 250 | top-five overall |
 | 2 | 50 | 1,000 | 250 | top-five overall |
-| 3 | 100 | 1,000 | 200 | top-five overall |
-| 4 | 100 | 2,500 | 250 | top-five overall |
+| 3 | 100 | 2,500 | 250 | top-five overall |
+| 4 | 100 | 1,000 | 200 | top-five overall |
 | 5 | 100 | 1,000 | 250 | top-five overall |
 | 16 | 500 | 1,000 | 100 | 500-bootstrap comparison |
 
@@ -32,8 +34,6 @@ Gray `NA` cells in overview plots denote configurations that were not run.
 
 - `heatmaps/`: plots grouped first by spatial profile and then bootstrap count.
 - `heatmap-index.csv`: searchable index of every published PNG.
-- `rankings/overall.csv`: all completed configurations ranked across profiles.
-- `rankings/by-profile.csv`: all completed configurations ranked within profile.
 
 A detailed filename such as
 `possessions-per-bootstrap-01000__samples-per-possession-0250.png` describes

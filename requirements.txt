@@ -1,0 +1,16 @@
+# Python 3.12 environment used for the repository checks.
+jupyterlab==4.4.4
+numpy==1.26.4
+pandas==2.2.2
+scipy==1.13.1
+scikit-learn==1.5.1
+matplotlib==3.9.2
+seaborn==0.13.2
+cvxpy==1.6.6
+clarabel==0.11.1
+scs==3.2.7.post2
+ecos==2.0.14
+tqdm==4.66.5
+Pillow==10.4.0
+threadpoolctl==3.5.0
+psutil==5.9.0

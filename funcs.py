@@ -2,7 +2,8 @@ import pandas as pd
 import cvxpy as cp
 import numpy as np
 from numpy.linalg import pinv
-from scipy.sparse import lil_matrix
+from scipy.sparse import lil_matrix, csr_matrix
+from functools import lru_cache
 from scipy.stats import binom
 import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
@@ -18,6 +19,32 @@ from tqdm import trange
 # ============================================================
 # 1) Core λ-max / QUT machinery (infinity-norm program + null sims)
 # ============================================================
+
+@lru_cache(maxsize=1)
+def _fixed_tv_matrix():
+    D = np.zeros((370, 200))
+    horizontal = np.arange(190)
+    D[horizontal, horizontal] = -1
+    D[horizontal, horizontal + 10] = 1
+    left = np.array([x * 10 + y for x in range(20) for y in range(9)])
+    rows = np.arange(190, 370)
+    D[rows, left] = -1
+    D[rows, left + 1] = 1
+    D.setflags(write=False)
+    return D
+
+
+@lru_cache(maxsize=4)
+def _cached_projection(shape, dtype, contents):
+    D = np.frombuffer(contents, dtype=np.dtype(dtype)).reshape(shape)
+    P = pinv(D) @ D
+    P.setflags(write=False)
+    return P
+
+
+def _tv_projection(D):
+    matrix = np.ascontiguousarray(D)
+    return _cached_projection(matrix.shape, matrix.dtype.str, matrix.tobytes())
 
 def _format_grid_variable_name(index, grid_height=10):
     return f"x_bin={index // grid_height}, y_bin={index % grid_height}"
@@ -39,7 +66,8 @@ def diagnose_infinity_norm_feasibility(
     which variables are farthest from the nearest feasible gradient.
     """
     X0 = X @ np.ones((X.shape[1], 1))
-    clf = LogisticRegression(fit_intercept=False, solver='lbfgs')
+    # QUT uses the unpenalized null likelihood; sklearn defaults to L2.
+    clf = LogisticRegression(fit_intercept=False, solver='lbfgs', penalty=None)
     clf.fit(X0, y)
     beta0 = clf.coef_.flatten()
 
@@ -97,7 +125,8 @@ def solve_infinity_norm(
     # Step 1: Fit logistic regression with constant input
     try:
         X0 = X @ np.ones((X.shape[1], 1))
-        clf = LogisticRegression(fit_intercept=False, solver='lbfgs')
+        # Keep the null score free of sklearn's default L2 penalty.
+        clf = LogisticRegression(fit_intercept=False, solver='lbfgs', penalty=None)
         clf.fit(X0, y)
         beta0 = clf.coef_.flatten()
     except Exception as e:
@@ -120,7 +149,10 @@ def solve_infinity_norm(
     # Optional: project grad_h to column space of Dᵗ
     if project_grad_h:
         try:
-            P = D.T @ pinv(D @ D.T) @ D
+            # Project directly onto the row space of D. Forming D @ D.T
+            # squares its condition number and can retain numerical null modes,
+            # producing an infeasible gradient with some BLAS/thread settings.
+            P = _tv_projection(D)
             grad_h = grad_h.reshape(-1, 1)
             grad_h = (P @ grad_h).flatten()
 
@@ -175,7 +207,8 @@ def lambda_qut(
     random_state=None,
 ):
     X0 = X @ np.ones((X.shape[1], 1))
-    clf = LogisticRegression(fit_intercept=False, solver='lbfgs')
+    # Match the unpenalized null fit used for every lambda-max calculation.
+    clf = LogisticRegression(fit_intercept=False, solver='lbfgs', penalty=None)
     clf.fit(X0, y)
     x0 = clf.coef_.flatten()
     mu0 = X0 @ x0
@@ -249,46 +282,20 @@ def lambda_qut(
 # ============================================================
 
 def grid(df):
-    grid_width = 20
-    grid_height = 10
-    num_bins = grid_width * grid_height
-    
-    # Step 1: Map each (x_bin, y_bin) to index
-    bin_to_index = {(x, y): x * grid_height + y for x in range(grid_width) for y in range(grid_height)}
-    
-    # Step 2: Prepare possession-level feature matrix X and outcome vector y
+    """Binary possession-sector presence in first-appearance possession order."""
     possessions = df['possession_number'].unique()
-    n_possessions = len(possessions)
-    X = lil_matrix((n_possessions, num_bins), dtype=np.float32)
-    y = np.array([group['scored'].iloc[0] for _, group in df.groupby('possession_number')], dtype=np.int8)
-    possession_to_index = {p: i for i, p in enumerate(possessions)}
-    
-    for pid, group in df.groupby('possession_number'):
-        i = possession_to_index[pid]
-        visited_bins = set(zip(group['x_bin'], group['y_bin']))
-        for xb, yb in visited_bins:
-            if (xb, yb) in bin_to_index:
-                X[i, bin_to_index[(xb, yb)]] = 1
-        y[i] = group['scored'].iloc[0]
-    
-    rows = []
-    for xx in range(grid_width - 1):
-        for yy in range(grid_height):
-            i = xx * grid_height + yy
-            row = np.zeros(num_bins)
-            row[i] = -1
-            row[i + grid_height] = 1
-            rows.append(row)
-    
-    for xx in range(grid_width):
-        for yy in range(grid_height - 1):
-            i = xx * grid_height + yy
-            row = np.zeros(num_bins)
-            row[i] = -1
-            row[i + 1] = 1
-            rows.append(row)
-    D_TV = np.vstack(rows)
-    return X, y, D_TV
+    indices = pd.Index(possessions).get_indexer(df['possession_number'])
+    xb = pd.to_numeric(df['x_bin'], errors='coerce').to_numpy()
+    yb = pd.to_numeric(df['y_bin'], errors='coerce').to_numpy()
+    valid = (np.isfinite(xb) & np.isfinite(yb) & (xb >= 0) & (xb < 20)
+             & (yb >= 0) & (yb < 10) & (xb == np.floor(xb)) & (yb == np.floor(yb)))
+    columns = xb[valid].astype(int) * 10 + yb[valid].astype(int)
+    X = csr_matrix((np.ones(valid.sum(), dtype=np.float32), (indices[valid], columns)),
+                   shape=(len(possessions), 200), dtype=np.float32)
+    X.sum_duplicates()
+    X.data[:] = 1
+    y = df.groupby('possession_number', sort=False)['scored'].first().reindex(possessions).to_numpy(dtype=np.int8)
+    return X.tolil(), y, _fixed_tv_matrix()
 
 
 # ============================================================
@@ -999,8 +1006,11 @@ def summarize_lambda_max_analysis(
     if plot:
         import matplotlib.pyplot as plt
         plt.figure(figsize=(10, 6))
-        plt.hist(lambda_max_null, bins=50, alpha=0.5, label="λ_max (null)", color="gray")
-        plt.hist(lambda_max_bootstrap, bins=50, alpha=0.5, label="λ_max (bootstrap)", color="skyblue")
+        bins = np.histogram_bin_edges(np.r_[lambda_max_null, lambda_max_bootstrap], bins=50)
+        plt.hist(lambda_max_null, bins=bins, alpha=0.5,
+                 label=f"λ_max (calibration null, n={len(lambda_max_null)})", color="gray")
+        plt.hist(lambda_max_bootstrap, bins=bins, alpha=0.5,
+                 label=f"λ_max (bootstrap, n={len(lambda_max_bootstrap)})", color="skyblue")
         plt.axvline(lambda_qut, color="black", linestyle="--", label="λ_qut (95%)")
         plt.axvline(lambda_max_obs, color="red", linestyle="--", label="λ_max (observed)")
         plt.xlabel("λ_max")
