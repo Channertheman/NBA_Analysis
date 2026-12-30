@@ -52,6 +52,7 @@ The [eight- and ten-game experiments](results/qut-profile-recovery/) explored ho
 
 ## Explore further
 
+- [Supplementary sign recovery](results/25-source-possessions/#supplementary-analysis) examines the direction of estimated effects and sensitivity to small coefficients.
 - [Results by research stage](results/) links the figures, rankings and reports.
 - [Reproduce the analysis](docs/reproduction.md) explains which checks run from a clone and which require external data or local checkpoints.
 - [Player tracking](archive/player_eda.ipynb) and [defensive movement](defense_testing.ipynb) explore related questions outside the five-stage study.

@@ -1,6 +1,6 @@
 # Typesetting the spatial recovery supplements
 
-The [study reports](../results/25-source-possessions/#reports-by-setting) use a single-column LaTeX layout. Each PDF has page bookmarks. The [comparison](../results/25-source-possessions/25_source_possession_simulation_comparison.pdf) summarizes the four settings. All five reports open with the balanced reference profile at median recovery. The comparison uses 100 samples and 1,000 draws for this example and covers all settings on pages 10–17. Each setting report presents the score on page 3, recovery percentiles on pages 6–13 and paired maps on pages 14–21.
+The [study reports](../results/25-source-possessions/#reports-by-setting) use a single-column LaTeX layout. Each PDF has page bookmarks. The [comparison](../results/25-source-possessions/25_source_possession_simulation_comparison.pdf) summarizes the four settings. All five primary reports open with the balanced reference profile at median recovery. The comparison uses 100 samples and 1,000 draws for this example and covers all settings on pages 10–17. Each setting report presents the score on page 3, recovery percentiles on pages 6–13 and paired maps on pages 14–21.
 
 ## Build from the repository root
 
@@ -10,9 +10,19 @@ Use Python 3.12 and Tectonic on the executable path. The first LaTeX build may n
 python -m pip install -r reports/requirements.txt
 python scripts/verify_results.py
 python reports/build.py
+python reports/sign_recovery.py
+python reports/check_pdfs.py
 ```
 
 The builder writes to `tmp/supplements/` by default. Each `tex-*` directory contains a standalone LaTeX project. Use `--tex-only` to prepare those projects without compiling. Run `tectonic --keep-logs main.tex` inside one to build it separately.
+
+## Exploratory sign supplement
+
+[Sign recovery](../results/25-source-possessions/supplement-sign-recovery.pdf) is separate from the primary reports. [sign_recovery.py](sign_recovery.py) computes the counts from compact numeric inputs, compares them with the published CSV and builds six pages. Pass `--tex-only` to check the data and generate the TeX without compiling. The PDF checker reads the published files under `results/`.
+
+`sign-inputs.npz` contains 64 numeric arrays, one for each setting, profile, sampling scheme and method. For example, `50_500_perimeter_Uniform_qut` has one row per matched repetition in ascending ID order. Each row starts with the repetition ID and the maximum absolute centered coefficient over **all 200 sectors**. The remaining columns are centered coefficients at planted sectors in NumPy row-major order.
+
+To reconstruct a row from the original checkpoint, take `logit_med` from the planted condition in `actual/results.npz` and the signed target `a` from `atlas-maps.npz`. Subtract the median of `logit_med[a == 0]` from the entire map to get `r`. Store `[simulation, np.max(np.abs(r)), *r[a != 0]]`. The script checks the IDs, array dimensions, magnitudes and agreement with the saved whole-grid cosine using leakage. The illustrated full maps come from the two existing atlas archives.
 
 ## Inputs and checks
 

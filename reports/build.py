@@ -1,4 +1,4 @@
-"""Build the five single-column supplements from the published recovery data."""
+"""Build the single-column reports from the published recovery data."""
 import argparse
 from pathlib import Path
 import shutil
@@ -47,6 +47,9 @@ def pct(x):
 
 def delta(x, places=3):
     return "$" + (f"{x:+.{places}f}" if round(x, places) else fmt(0, places)) + "$"
+
+
+pages = []
 
 
 def sheet(title):
@@ -232,7 +235,7 @@ landscapes from GPS-recorded random paths. \emph{The Annals of Applied Statistic
          r"{\footnotesize\ttfamily eeb869560026b3c6d464573bbbe7e76e5bfab4bc7a18594819bd5a1ae48d03cf}")
 
 
-def draw_map(canvas, x, values, support):
+def draw_map(canvas, x, values, target, *, mark_errors=False):
     # Each court is 20 columns wide and 10 rows high. Preserve the original orientation.
     step = 7.2
     values = values / (np.abs(values).max() or 1)
@@ -245,15 +248,46 @@ def draw_map(canvas, x, values, support):
     canvas.setStrokeColorRGB(.45, .5, .53)
     canvas.setLineWidth(.45)
     canvas.rect(x, 1, 144, 72)
-    canvas.setStrokeColorRGB(.03, .06, .1)
-    canvas.setLineWidth(.95)
-    for i, j in np.argwhere(support):
-        for dx, dy in [(1,0), (-1,0), (0,1), (0,-1)]:
-            if 0 <= i+dx < 20 and 0 <= j+dy < 10 and support[i+dx, j+dy]:
-                continue
-            xx = x + step*(i + (dx > 0))
-            yy = 1 + step*(j + (dy > 0))
-            canvas.line(xx, yy, xx+step*abs(dy), yy+step*abs(dx))
+    # Outlines are fixed by the planted signs, independent of the fitted colors.
+    canvas.saveState()
+    for region, negative in ((target > 0, False), (target < 0, True)):
+        if not region.any():
+            continue
+        edges = canvas.beginPath()
+        for i, j in np.argwhere(region):
+            for dx, dy in [(1,0), (-1,0), (0,1), (0,-1)]:
+                if 0 <= i+dx < 20 and 0 <= j+dy < 10 and region[i+dx, j+dy]:
+                    continue
+                xx = x + step*(i + (dx > 0))
+                yy = 1 + step*(j + (dy > 0))
+                edges.moveTo(xx, yy)
+                edges.lineTo(xx+step*abs(dy), yy+step*abs(dx))
+        if negative:
+            # A continuous light underlay keeps the dashes visible on dark fills.
+            canvas.setStrokeColorRGB(1, 1, 1)
+            canvas.setLineWidth(1.7)
+            canvas.drawPath(edges)
+            canvas.setDash(2.3, 1.3)
+        canvas.setStrokeColorRGB(.03, .06, .1)
+        canvas.setLineWidth(.95)
+        canvas.drawPath(edges)
+    canvas.restoreState()
+    if mark_errors:
+        canvas.saveState()
+        for i, j in np.argwhere((target != 0) & (values * target <= 0)):
+            cx, cy = x + step*(i+.5), 1 + step*(j+.5)
+            for color, width in [(1, 1.7), (0, .85)]:
+                canvas.setStrokeGray(color)
+                canvas.setLineWidth(width)
+                canvas.line(cx-1.7, cy-1.7, cx+1.7, cy+1.7)
+                canvas.line(cx-1.7, cy+1.7, cx+1.7, cy-1.7)
+        canvas.restoreState()
+
+
+def boundary_key(profile):
+    if profile == "perimeter":
+        return r"Solid ($+$), dashed ($-$)."
+    return "Solid lines mark the target."
 
 
 def atlas(t, d, frame, ids, work):
@@ -262,7 +296,6 @@ def atlas(t, d, frame, ids, work):
     with np.load(HERE / "atlas-maps.npz", allow_pickle=False) as maps:
         for p, s in GROUPS:
             target = maps[p]
-            support = target != 0
             sheet(f"Paired fits · {PROFILES[p]}, {s.lower()}")
             add(f"Ranked by mean whole-grid cosine across methods among {len(ids[p])} common IDs. "
                 r"Each row shows one repetition. $C$ is cosine, $R$ is recovery and $L$ is leakage.")
@@ -274,20 +307,20 @@ def atlas(t, d, frame, ids, work):
                 sim = name.split("_")[-2]
                 if int(sim) not in ids[p]:
                     raise ValueError(name)
-                draw_map(canvas, 1, target, support)
+                draw_map(canvas, 1, target, target)
                 labels = []
                 for x, m in zip([153, 305], METHODS):
                     raw = maps[prefix+sim+"_"+m]
                     row = frame.loc[(p, s, m, int(sim))]
                     c, leak = row[COS], row[LEAK]
                     r = checked_map(raw, target, c, leak)
-                    draw_map(canvas, x, r, support)
+                    draw_map(canvas, x, r, target)
                     labels.append(f"$C{{=}}{fmt(c)}\\; R{{=}}{fmt(row.score)}\\; L{{=}}{pct(leak)}$")
                 canvas.showPage()
                 add(r"\atlasrow{%d}{%d}{%s}{%s}{%s}" % (page, rank, sim, *labels))
             note(r"\textcolor[HTML]{184C86}{\textbf{Blue} $-1$} \quad White $0$ \quad "
-                 r"\textcolor[HTML]{A21837}{\textbf{Red} $+1$} \quad Black outlines mark the planted region. "
-                 "Each map is divided by its own largest absolute value for display. Scores use unscaled maps.")
+                 r"\textcolor[HTML]{A21837}{\textbf{Red} $+1$} \quad "
+                 + boundary_key(p) + " Colors use each map's own peak. Scores use unscaled maps.")
     canvas.save()
 
 
@@ -320,9 +353,9 @@ def score_figures(work, settings, examples):
                 for q in ([50] if len(settings) > 1 else QUANTILES):
                     index = t, d, p, s, q
                     pair = examples[index]
-                    draw_map(canvas, 1, target, target != 0)
+                    draw_map(canvas, 1, target, target)
                     for x, method in zip((153, 305), METHODS):
-                        draw_map(canvas, x, pair[method][1], target != 0)
+                        draw_map(canvas, x, pair[method][1], target)
                     figures[index] = (canvas.getPageNumber(), *(pair[m][0] for m in METHODS))
                     canvas.showPage()
     canvas.save()
@@ -388,7 +421,7 @@ def quantile_atlas(figures, setting=None, examples=None):
                  "An interpolated median can differ from the closest observed score.")
         note(r"\textcolor[HTML]{184C86}{\textbf{Blue} $-1$} \quad White $0$ \quad "
              r"\textcolor[HTML]{A21837}{\textbf{Red} $+1$} \quad "
-             "Each map uses its own peak. Black outlines mark the target.")
+             "Each map uses its own peak. " + boundary_key(p))
 
 
 def setting_report(t, d, work, examples):
@@ -604,14 +637,14 @@ def targets(work):
     with np.load(HERE / "atlas-maps.npz", allow_pickle=False) as maps:
         for i, p in enumerate(PROFILES):
             target = maps[p]
-            draw_map(canvas, 1+152*i, target, target != 0)
+            draw_map(canvas, 1+152*i, target, target)
     canvas.showPage()
     canvas.save()
     add(r"""\medskip
 \includegraphics[width=\linewidth]{targets.pdf}\par\vspace{-5pt}
 {\small\sffamily\makebox[.24\linewidth]{Reference}\hfill\makebox[.24\linewidth]{High y side}\hfill\makebox[.24\linewidth]{Low y side}\hfill\makebox[.24\linewidth]{Perimeter}\par}""")
     note(r"Planted effects per distinct visited sector. Red adds 0.04 to the scoring probability, "
-         r"blue subtracts 0.05 and white leaves it unchanged. The upper edge is the high $y$ side.")
+         r"blue subtracts 0.05 and white leaves it unchanged. Solid and dashed lines enclose positive and negative effects, respectively. High $y$ is at the top.")
 
 
 def setting_name(t, d):
@@ -763,27 +796,31 @@ def build(output, compile_tex):
             stem = "25_source_possession_simulation_comparison"
             setting = "Four resampling settings"
             comparison(work, examples)
-        for source in ["supplement.tex", "metrics.tex"]:
-            shutil.copyfile(HERE / source, work / source)
-        main = (r"\def\setting{" + setting + "}\n" + r"\def\reporttitle{Spatial recovery / "
-                + setting + "}\n" + r"\input{supplement.tex}")
-        (work/"main.tex").write_text(main, encoding="utf8")
-        (work/"body.tex").write_text("\n".join(pages), encoding="utf8")
-        print(stem, len(pages), "pages", flush=True)
-        if compile_tex:
-            subprocess.run(["tectonic", "--keep-logs", "main.tex"], cwd=work, check=True)
-            log = (work/"main.log").read_text(encoding="utf8", errors="replace")
-            if any(err in log for err in ("Missing character:", "Overfull", "undefined references")):
-                raise ValueError(f"Check layout and fonts in {work}/main.log")
-            from pypdf import PdfReader
-            doc = PdfReader(work / "main.pdf")
-            if len(doc.pages) != len(pages) or len(doc.outline) != len(pages):
-                raise ValueError(f"Check the number of pages and bookmarks in {stem}")
-            for index, page in enumerate(doc.pages, 1):
-                text = page.extract_text()
-                if any(c in "\ufffd\u25a1" or (ord(c)<32 and not c.isspace()) for c in text):
-                    raise ValueError(f"Check text extraction on page {index} of {stem}")
-            shutil.copyfile(work/"main.pdf", output/(stem+".pdf"))
+        render(output, work, stem, setting, compile_tex)
+
+
+def render(output, work, stem, setting, compile_tex):
+    for source in ["supplement.tex", "metrics.tex"]:
+        shutil.copyfile(HERE / source, work / source)
+    main = (r"\def\setting{" + setting + "}\n" + r"\def\reporttitle{Spatial recovery / "
+            + setting + "}\n" + r"\input{supplement.tex}")
+    (work/"main.tex").write_text(main, encoding="utf8")
+    (work/"body.tex").write_text("\n".join(pages), encoding="utf8")
+    print(stem, len(pages), "pages", flush=True)
+    if compile_tex:
+        subprocess.run(["tectonic", "--keep-logs", "main.tex"], cwd=work, check=True)
+        log = (work/"main.log").read_text(encoding="utf8", errors="replace")
+        if any(err in log for err in ("Missing character:", "Overfull", "undefined references")):
+            raise ValueError(f"Check layout and fonts in {work}/main.log")
+        from pypdf import PdfReader
+        doc = PdfReader(work / "main.pdf")
+        if len(doc.pages) != len(pages) or len(doc.outline) != len(pages):
+            raise ValueError(f"Check the number of pages and bookmarks in {stem}")
+        for index, page in enumerate(doc.pages, 1):
+            text = page.extract_text()
+            if any(c in "\ufffd\u25a1" or (ord(c)<32 and not c.isspace()) for c in text):
+                raise ValueError(f"Check text extraction on page {index} of {stem}")
+        shutil.copyfile(work/"main.pdf", output/(stem+".pdf"))
 
 
 if __name__ == "__main__":
@@ -791,5 +828,4 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=HERE.parent/"tmp"/"supplements")
     parser.add_argument("--tex-only", action="store_true")
     args = parser.parse_args()
-    pages = []
     build(args.output.resolve(), not args.tex_only)

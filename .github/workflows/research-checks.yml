@@ -43,4 +43,5 @@ jobs:
         if: matrix.check == 'Supplements'
         run: |
           python reports/build.py --tex-only
+          python reports/sign_recovery.py --tex-only
           python reports/check_pdfs.py
