@@ -10,7 +10,7 @@ The median paired difference favored QUT in all 32 groups. In the 2,687 matched 
 
 ## Reports by setting
 
-The [cross-setting comparison (PDF)](25_source_possession_simulation_comparison.pdf) shows median recovery maps across all four settings on **pages 10–17**. Every report opens with the planted reference pattern beside QUT and spline fits near each method’s median under balanced sampling. Page 3 shows all four targets and defines the score.
+The [cross-setting comparison (PDF)](25_source_possession_simulation_comparison.pdf) shows median recovery maps across all four settings on **pages 10–17**. Brackets beside each median show the 5th and 95th percentiles of the recovery scores. Every report opens with the planted reference pattern beside QUT and spline fits near each method’s median under balanced sampling. Page 3 shows all four targets and defines the score.
 
 | Tracking samples per draw | Possession draws per bootstrap | Report and spatial atlas | QUT completed | Splines completed | Spline failures |
 |---:|---:|---|---:|---:|---:|
@@ -23,10 +23,10 @@ Each setting uses 25 distinct source possessions per repetition and **1,000 boot
 
 ### How to read the maps
 
-- **Recovery quartiles, pages 6–13 of each setting report.** For each profile and sampling scheme, use the repetitions where both methods succeeded. Calculate the 25th, 50th and 75th percentiles of each method’s recovery scores separately. The headings give those percentiles. Below each map, the ID, recovery score and leakage describe the nearest observed fit. Interpolation can put a quartile between observations, and the two methods can have different IDs in a row.
+- **Recovery percentiles, pages 6–13 of each setting report.** For each profile and sampling scheme, use the repetitions where both methods succeeded. Calculate the 5th, 25th, 50th, 75th and 95th percentiles of each method’s recovery scores separately. The headings give those percentiles. Below each map, the ID, recovery score and leakage describe the nearest observed fit. Interpolation can put a percentile between observations, and the two methods can have different IDs in a row.
 - **Paired maps, pages 14–21.** To compare the estimators on identical inputs, use these five examples per profile and scheme. Both maps in a row use the same repetition. The row percentile ranks the mean of the two whole-grid cosines across IDs common to both methods and schemes.
 
-Each fitted map uses the sector medians from 1,000 bootstrap fits. The quartiles summarize variation in recovery across repetitions. Colors show signed effects relative to each map’s own peak absolute value. Black outlines mark the planted region.
+Each fitted map uses the sector medians from 1,000 bootstrap fits. The percentiles describe the spread of scores across repetitions. They do not give confidence limits for individual sectors. A nonpositive cosine gives zero recovery even when the fitted map has visible structure. Ties go to the lowest repetition ID. Colors show signed effects relative to each map’s own peak absolute value. Black outlines mark the planted region.
 
 The [run index](source-runs.csv) maps all four settings to the simulation plan. The [LaTeX template and build instructions](../../reports/) explain how to regenerate the reports from saved results.
 
@@ -41,7 +41,7 @@ The [run index](source-runs.csv) maps all four settings to the simulation plan. 
 | Table | Contents |
 |---|---|
 | [Attempt records](attempts.csv) | One row per scheduled method attempt. Includes failures, planted and null score components, and QUT thresholds. |
-| [Recovery map index](recovery-quantiles.csv) | Score quartile, matched count, repetition ID, observed score, cosine and leakage for each displayed quartile fit. |
+| [Recovery map index](recovery-quantiles.csv) | Score percentile, matched count, repetition ID, observed score, cosine and leakage for each displayed percentile fit. |
 | [Group recovery](group-recovery.csv) | Completion, matched sample sizes, median-map recovery, leakage, time and threshold diagnostics by method and condition. |
 | [Budget contrasts](budget-contrasts.csv) | Median paired changes and interquartile ranges for IDs that completed across all four settings, by method. |
 | [Sampling contrasts](sampling-contrasts.csv) | Median balanced-minus-uniform change among IDs where both methods completed under both schemes. |

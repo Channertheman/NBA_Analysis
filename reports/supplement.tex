@@ -28,11 +28,12 @@
 \newcommand{\atlasrow}[5]{\par\nointerlineskip\includegraphics[width=\linewidth,page=#1]{maps.pdf}\par\nobreak\vspace{-4pt}%
 {\sffamily\footnotesize\triplet{\textbf{#2th} percentile \enspace ID #3}{#4}{#5}}\vspace{1pt}}
 \definecolor{mist}{HTML}{F1F4F7}
-\newcommand{\recoveryrow}[8]{\par\vspace{8pt}\begingroup
+\newcommand{\panelpad}{3pt}
+\newcommand{\recoveryrow}[8]{\par\vspace{\dimexpr\panelpad+\panelpad+2pt\relax}\begingroup
 \setlength{\parskip}{0pt}\setlength{\fboxsep}{0pt}%
-\colorbox{#1}{\parbox{\linewidth}{\vspace{3pt}\sffamily\small\bfseries\color{ink}%
-\triplet{#3}{#4}{#5}\vspace{3pt}}}\par\nobreak\vspace{3pt}%
-\nointerlineskip\includegraphics[width=\linewidth,page=#2]{recovery.pdf}\par\nobreak\vspace{2pt}%
+\colorbox{#1}{\parbox{\linewidth}{\vspace{\panelpad}\sffamily\small\bfseries\color{ink}%
+\triplet{#3}{#4}{#5}\vspace{\panelpad}}}\par\nobreak\vspace{\panelpad}%
+\nointerlineskip\includegraphics[width=\linewidth,page=#2]{recovery.pdf}\par\nobreak\vspace{\panelpad}%
 {\sffamily\small\triplet{#6}{#7}{#8}}\endgroup}
 \begin{document}
 \color{ink}

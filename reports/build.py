@@ -100,11 +100,13 @@ def common_ids(frame, p):
                                      for s in SCHEMES for m in METHODS)))
 
 
-QUANTILES = {25: "p25", 50: "median", 75: "p75"}
+QUANTILES = (5, 25, 50, 75, 95)
+# The original group table includes only the middle three percentiles.
+GROUP_PERCENTILES = {25: "p25", 50: "median", 75: "p75"}
 
 
 def recovery_examples():
-    """Nearest observed fit to each method's quartiles on matched IDs, by group."""
+    """Nearest observed fit to each method's percentiles on matched IDs, by group."""
     rows = []
     for t, d in SETTINGS:
         f = subset(t, d)
@@ -115,10 +117,12 @@ def recovery_examples():
                 saved = groups.loc[t, d, p, s, m]
                 if len(ids) != saved.both_completed:
                     raise ValueError(f"Wrong denominator for {t}, {d}, {p}, {s}")
-                for q, suffix in QUANTILES.items():
+                for q in QUANTILES:
                     value = fit.score.quantile(q / 100, interpolation="linear")
-                    np.testing.assert_allclose(value, saved[f"moderate_score_matched_{suffix}"],
-                                               rtol=0, atol=1e-8)
+                    if q in GROUP_PERCENTILES:
+                        suffix = GROUP_PERCENTILES[q]
+                        np.testing.assert_allclose(value, saved[f"moderate_score_matched_{suffix}"],
+                                                   rtol=0, atol=1e-8)
                     distance = (fit.score - value).abs()
                     # Equal distances, including midpoints between two fits, favor lower ID.
                     sim = int(distance[distance <= distance.min() + 1e-12].index.min())
@@ -288,7 +292,7 @@ def atlas(t, d, frame, ids, work):
 
 
 def prepare_quantile_maps():
-    """Join the published quartile index to original bootstrap medians."""
+    """Join the published percentile index to original bootstrap medians."""
     catalog = recovery_examples()
     pd.testing.assert_frame_equal(catalog, pd.read_csv(DATA / "recovery-quantiles.csv"),
                                   rtol=1e-10, atol=1e-12)
@@ -325,12 +329,23 @@ def score_figures(work, settings, examples):
     return figures
 
 
-def recovery_row(figure, heading, compact=False):
+def map_score(value):
+    # Several positive lower-tail scores vanish at the usual three decimals.
+    return fmt(value, 6 if 0 < value < .001 else 3)
+
+
+def recovery_row(figure, heading, compact=False, limits=None):
     page, a, b = figure
     band = "tint" if a.percentile == 50 else "mist"
-    header = [heading] + [f"{METHODS[r.method]} " + fmt(r.quantile_score) for r in (a, b)]
+    header = [heading]
+    for r in (a, b):
+        title = f"{METHODS[r.method]} " + map_score(r.quantile_score)
+        if limits:
+            lo, hi = (map_score(tail[r.method][0].quantile_score) for tail in limits)
+            title += rf" \normalfont\sffamily\footnotesize [{lo}, {hi}]"
+        header.append(title)
     detail = ["Planted target"] + [
-        rf"ID {r.simulation:03d} \enspace $R={fmt(r.fit_score)}$"
+        rf"ID {r.simulation:03d} \enspace $R={map_score(r.fit_score)}$"
         + ("" if compact else rf" \enspace $L={pct(r.leakage)}$") for r in (a, b)]
     add(r"\recoveryrow{%s}{%d}{%s}{%s}{%s}{%s}{%s}{%s}" % (band, page, *header, *detail))
 
@@ -345,39 +360,35 @@ def opening_map(figures, t, d, comparison=False):
          "negative effects on separate peak scales. Black outlines mark the target.")
 
 
-def quantile_atlas(figures, setting=None):
+def quantile_atlas(figures, setting=None, examples=None):
     for p, s in GROUPS:
         label = PROFILES[p]
         if setting:
             t, d = setting
             n = figures[t, d, p, s, 50][1].matched_pairs
-            sheet(f"Recovery quartiles · {label}, {s.lower()}")
-            add(f"Both methods completed {n} of 100 repetitions. Headings show the "
-                "25th, 50th and 75th percentiles of each method's recovery scores on those "
-                "repetitions. Higher scores mean better recovery.")
-            for q, heading in [(25, "Lower quartile"), (50, "Median"), (75, "Upper quartile")]:
-                recovery_row(figures[t, d, p, s, q], f"{heading} ({q}th)")
-            sub("Reading the three rows")
-            add(r"Each panel shows the actual fit closest to the indicated score. Below it, "
-                r"$R$ is that fit's recovery and $L$ is the share of energy outside the target. "
-                r"Interpolation can put the quartile between two observed scores. "
-                r"QUT and spline IDs can differ in a row. Pages 14--21 show fits from the same repetition.")
-            note("These quartiles describe variation across repetitions. Each map already summarizes "
-                 "1,000 bootstrap fits by taking the median in each sector.")
+            sheet(f"Recovery percentiles · {label}, {s.lower()}")
+            add(f"Headings show each method's score percentiles across {n} matched repetitions. "
+                r"Below each map, $R$ and $L$ give recovery and leakage for the nearest fit. IDs can differ.")
+            add(r"\begingroup\renewcommand{\panelpad}{1pt}")
+            for q in QUANTILES:
+                heading = "Median (50th)" if q == 50 else f"{q}th percentile"
+                recovery_row(figures[t, d, p, s, q], heading)
+            add(r"\endgroup")
         else:
             sheet(f"Median recovery · {label}, {s.lower()}")
             add("Each row gives tracking samples / possession draws and the median recovery "
                 "for each method among paired successes. The fit nearest each median appears below. "
-                "The two IDs can differ. Individual reports show the lower and upper quartiles.")
+                "Brackets give the 5th and 95th percentiles. The two IDs can differ.")
             for t, d in SETTINGS:
                 row = figures[t, d, p, s, 50]
-                recovery_row(row, f"{setting_name(t,d)}" + rf" \enspace {row[1].matched_pairs} pairs")
+                limits = [examples[t, d, p, s, q] for q in (5, 95)]
+                recovery_row(row, rf"{setting_name(t,d)} \enspace {row[1].matched_pairs} pairs",
+                             limits=limits)
             note(r"Under each fit, $R$ is its observed recovery score and $L$ is its leakage. "
                  "An interpolated median can differ from the closest observed score.")
         note(r"\textcolor[HTML]{184C86}{\textbf{Blue} $-1$} \quad White $0$ \quad "
-             r"\textcolor[HTML]{A21837}{\textbf{Red} $+1$} \quad Black outlines mark the planted region. "
-             "Colors use each map's peak absolute value. Scores use the unscaled maps. "
-             "The top edge is the high-$y$ side.")
+             r"\textcolor[HTML]{A21837}{\textbf{Red} $+1$} \quad "
+             "Each map uses its own peak. Black outlines mark the target.")
 
 
 def setting_report(t, d, work, examples):
@@ -412,7 +423,7 @@ def setting_report(t, d, work, examples):
         "on success. The threshold was exceeded in all 800 planted and all 800 null runs, "
         "so exceedance did not distinguish the two conditions.")
     sub("Guide to the supplement")
-    add("Design and scores, pp. 2--5. Recovery quartiles, pp. 6--13. Paired maps, "
+    add("Design and scores, pp. 2--5. Score percentiles, pp. 6--13. Paired maps, "
         "pp. 14--21. Diagnostics and reproducibility, pp. 22--26.")
     sheet("Simulation design")
     sub("Sampling from observed trajectories")
@@ -462,10 +473,15 @@ Odd repetition IDs draw 13 high and 12 low exposures. Even IDs reverse the split
          "IDs, before rounding. Leakage is measured in percentage points (pp). "
          "A positive recovery change or negative leakage change favors balanced sampling.")
     sub("Two ways to compare the maps")
-    add("Pages 6--13 select each method's recovery quartiles within a scheme using IDs "
-        "where both methods succeeded. Each fit summarizes 1,000 bootstraps. "
-        "Pages 14--21 hold the repetition fixed and rank common IDs by the mean of the "
-        "two cosines. These percentiles describe variation across repetitions.")
+    add("Pages 6--13 show the 5th, 25th, 50th, 75th and 95th percentiles of each "
+        "method's recovery scores across repetitions where both methods succeeded within "
+        "a scheme. Each map uses the median in each sector over 1,000 bootstrap fits.")
+    add("Interpolation can put a percentile between two scores. We show the nearest fit, "
+        "breaking ties by the lowest repetition ID. A score of zero can occur when the "
+        "estimated map has negative cosine with the target. The percentiles describe "
+        "variation across repetitions.")
+    add("Pages 14--21 compare the same repetition for both methods. They rank IDs "
+        "common to both schemes by the mean of the two whole-grid cosines.")
     quantile_atlas(figures, (t, d))
     atlas(t, d, f, ids, work)
     sheet("Calibration under a constant probability")
@@ -728,7 +744,7 @@ A map can exceed this threshold while aligning poorly with the planted pattern."
         note("The last two columns give leakage changes in percentage points. Each change is "
              "the median of balanced minus uniform values for IDs with all four fits. The "
              "individual setting reports also show differences between group medians.")
-    quantile_atlas(figures)
+    quantile_atlas(figures, examples=examples)
     sources(SETTINGS)
 
 

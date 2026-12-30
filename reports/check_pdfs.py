@@ -38,7 +38,13 @@ def check(path, pages, heading=None, comparison=False):
             if comparison and 10 <= index <= 17:
                 rows = 4
             elif not comparison and 6 <= index <= 13:
-                rows = 3
+                rows = 5
+                expected = ["5th percentile", "25th percentile", "Median (50th)",
+                            "75th percentile", "95th percentile"]
+                labels = [line.split("QUT")[0].strip() for line in text.splitlines()
+                          if "QUT" in line and "Spline" in line]
+                if labels != expected:
+                    raise ValueError(f"{path.name} page {index}: unexpected percentiles {labels}")
             elif not comparison and 14 <= index <= 21:
                 rows = 5
             if rows:
