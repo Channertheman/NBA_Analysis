@@ -42,6 +42,8 @@ The [eight- and ten-game experiments](results/qut-profile-recovery/) explored ho
 
 *Balanced repetition 022, selected at the median of mean whole-grid cosine. Each map uses its own peak for display. In this example the spline scored 0.318 and QUT scored 0.235. The comparison below uses all matched completions.*
 
+[Median recovery maps across all settings](results/25-source-possessions/25_source_possession_simulation_comparison.pdf) appear on pages 10–17. The [individual reports](results/25-source-possessions/#reports-by-setting) show the nearest fits to each method’s lower quartile, median and upper quartile on pages 6–13.
+
 **Recovery.** The median paired difference in recovery score favored QUT in all 32 groups. Of 3,200 attempts per method, QUT completed 3,200 and splines completed 2,687. The paired comparison excludes the 513 spline failures. Repetition IDs recur across settings.
 
 **Detection.** The QUT statistic exceeded its threshold in all 3,200 planted runs and all 3,200 constant-probability runs. In this design, threshold exceedance did not distinguish a planted pattern from the null. The recovery scores describe spatial agreement with a known target. Observed-game associations alone cannot establish a causal effect of ball movement.

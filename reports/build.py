@@ -100,6 +100,53 @@ def common_ids(frame, p):
                                      for s in SCHEMES for m in METHODS)))
 
 
+QUANTILES = {25: "p25", 50: "median", 75: "p75"}
+
+
+def recovery_examples():
+    """Nearest observed fit to each method's quartiles on matched IDs, by group."""
+    rows = []
+    for t, d in SETTINGS:
+        f = subset(t, d)
+        for p, s in GROUPS:
+            ids = sorted(set(f.loc[p, s, "qut"].index) & set(f.loc[p, s, "splines"].index))
+            for m in METHODS:
+                fit = f.loc[p, s, m].loc[ids]
+                saved = groups.loc[t, d, p, s, m]
+                if len(ids) != saved.both_completed:
+                    raise ValueError(f"Wrong denominator for {t}, {d}, {p}, {s}")
+                for q, suffix in QUANTILES.items():
+                    value = fit.score.quantile(q / 100, interpolation="linear")
+                    np.testing.assert_allclose(value, saved[f"moderate_score_matched_{suffix}"],
+                                               rtol=0, atol=1e-8)
+                    distance = (fit.score - value).abs()
+                    # Equal distances, including midpoints between two fits, favor lower ID.
+                    sim = int(distance[distance <= distance.min() + 1e-12].index.min())
+                    found = fit.loc[sim]
+                    rows.append([t, d, p, s, m, q, len(ids), value, sim,
+                                 found.score, found[COS], found[LEAK]])
+    return pd.DataFrame(rows, columns=[
+        "samples", "draws", "profile", "scheme", "method", "percentile",
+        "matched_pairs", "quantile_score", "simulation", "fit_score", "cosine", "leakage",
+    ])
+
+
+def map_key(r):
+    return f"{r.samples}_{r.draws}_{r.profile}_{r.scheme}_{r.simulation:03d}_{r.method}"
+
+
+def checked_map(raw, target, cosine, leakage):
+    if raw.shape != (20, 10) or not np.isfinite(raw).all():
+        raise ValueError("Expected finite 20 by 10 median coefficients")
+    outside = target == 0
+    centered = raw - np.median(raw[outside])
+    energy = np.sum(centered**2)
+    c = np.sum(centered * target) / (np.sqrt(energy) * np.linalg.norm(target)) if energy else 0
+    leak = np.sum(centered[outside]**2) / energy if energy else 0
+    np.testing.assert_allclose([c, leak], [cosine, leakage], rtol=1e-8, atol=1e-10)
+    return centered
+
+
 def summary_differences(diff):
     wins = (diff.score > 1e-12).sum()
     losses = (diff.score < -1e-12).sum()
@@ -212,7 +259,7 @@ def atlas(t, d, frame, ids, work):
         for p, s in GROUPS:
             target = maps[p]
             support = target != 0
-            sheet(f"{PROFILES[p]} profile, {s.lower()} sampling")
+            sheet(f"Paired fits · {PROFILES[p]}, {s.lower()}")
             add(f"Ranked by mean whole-grid cosine across methods among {len(ids[p])} common IDs. "
                 r"Each row shows one repetition. $C$ is cosine, $R$ is recovery and $L$ is leakage.")
             add(r"{\sffamily\small\bfseries\triplet{Planted pattern}{QUT estimate}{Spline estimate}}")
@@ -227,11 +274,9 @@ def atlas(t, d, frame, ids, work):
                 labels = []
                 for x, m in zip([153, 305], METHODS):
                     raw = maps[prefix+sim+"_"+m]
-                    r = raw - np.median(raw[~support])
-                    c = np.sum(r*target)/(np.linalg.norm(r)*np.linalg.norm(target))
-                    leak = np.sum(r[~support]**2)/np.sum(r**2)
                     row = frame.loc[(p, s, m, int(sim))]
-                    np.testing.assert_allclose([c, leak], [row[COS], row[LEAK]], atol=1e-10)
+                    c, leak = row[COS], row[LEAK]
+                    r = checked_map(raw, target, c, leak)
                     draw_map(canvas, x, r, support)
                     labels.append(f"$C{{=}}{fmt(c)}\\; R{{=}}{fmt(row.score)}\\; L{{=}}{pct(leak)}$")
                 canvas.showPage()
@@ -242,7 +287,101 @@ def atlas(t, d, frame, ids, work):
     canvas.save()
 
 
-def setting_report(t, d, work):
+def prepare_quantile_maps():
+    """Join the published quartile index to original bootstrap medians."""
+    catalog = recovery_examples()
+    pd.testing.assert_frame_equal(catalog, pd.read_csv(DATA / "recovery-quantiles.csv"),
+                                  rtol=1e-10, atol=1e-12)
+    figures = {}
+    with (np.load(HERE / "recovery-quantiles.npz", allow_pickle=False) as estimates,
+          np.load(HERE / "atlas-maps.npz", allow_pickle=False) as targets):
+        if set(estimates.files) != {map_key(r) for r in catalog.itertuples()}:
+            raise ValueError("Quantile map keys disagree with selected repetitions")
+        for row in catalog.itertuples():
+            target = targets[row.profile]
+            recovered = checked_map(estimates[map_key(row)], target, row.cosine, row.leakage)
+            index = row.samples, row.draws, row.profile, row.scheme, row.percentile
+            figures.setdefault(index, {})[row.method] = (row, recovered)
+    return figures
+
+
+def score_figures(work, settings, examples):
+    """Draw each three-panel row once. Reuse it on the opening page."""
+    canvas = Canvas(str(work / "recovery.pdf"), pagesize=(450, 74), pageCompression=1)
+    figures = {}
+    with np.load(HERE / "atlas-maps.npz", allow_pickle=False) as targets:
+        for p, s in GROUPS:
+            target = targets[p]
+            for t, d in settings:
+                for q in ([50] if len(settings) > 1 else QUANTILES):
+                    index = t, d, p, s, q
+                    pair = examples[index]
+                    draw_map(canvas, 1, target, target != 0)
+                    for x, method in zip((153, 305), METHODS):
+                        draw_map(canvas, x, pair[method][1], target != 0)
+                    figures[index] = (canvas.getPageNumber(), *(pair[m][0] for m in METHODS))
+                    canvas.showPage()
+    canvas.save()
+    return figures
+
+
+def recovery_row(figure, heading, compact=False):
+    page, a, b = figure
+    band = "tint" if a.percentile == 50 else "mist"
+    header = [heading] + [f"{METHODS[r.method]} " + fmt(r.quantile_score) for r in (a, b)]
+    detail = ["Planted target"] + [
+        rf"ID {r.simulation:03d} \enspace $R={fmt(r.fit_score)}$"
+        + ("" if compact else rf" \enspace $L={pct(r.leakage)}$") for r in (a, b)]
+    add(r"\recoveryrow{%s}{%d}{%s}{%s}{%s}{%s}{%s}{%s}" % (band, page, *header, *detail))
+
+
+def opening_map(figures, t, d, comparison=False):
+    figure = figures[t, d, "reference", "Balanced", 50]
+    recovery_row(figure, "Median recovery", compact=True)
+    label = f"{t} samples, {d:,} draws, " if comparison else ""
+    note(f"Reference profile, balanced sampling, {label}{figure[1].matched_pairs} matched pairs. "
+         "Headings show median scores. Each ID marks the nearest fit, with its score $R$. "
+         "Red and blue show positive and "
+         "negative effects on separate peak scales. Black outlines mark the target.")
+
+
+def quantile_atlas(figures, setting=None):
+    for p, s in GROUPS:
+        label = PROFILES[p]
+        if setting:
+            t, d = setting
+            n = figures[t, d, p, s, 50][1].matched_pairs
+            sheet(f"Recovery quartiles · {label}, {s.lower()}")
+            add(f"Both methods completed {n} of 100 repetitions. Headings show the "
+                "25th, 50th and 75th percentiles of each method's recovery scores on those "
+                "repetitions. Higher scores mean better recovery.")
+            for q, heading in [(25, "Lower quartile"), (50, "Median"), (75, "Upper quartile")]:
+                recovery_row(figures[t, d, p, s, q], f"{heading} ({q}th)")
+            sub("Reading the three rows")
+            add(r"Each panel shows the actual fit closest to the indicated score. Below it, "
+                r"$R$ is that fit's recovery and $L$ is the share of energy outside the target. "
+                r"Interpolation can put the quartile between two observed scores. "
+                r"QUT and spline IDs can differ in a row. Pages 14--21 show fits from the same repetition.")
+            note("These quartiles describe variation across repetitions. Each map already summarizes "
+                 "1,000 bootstrap fits by taking the median in each sector.")
+        else:
+            sheet(f"Median recovery · {label}, {s.lower()}")
+            add("Each row gives tracking samples / possession draws and the median recovery "
+                "for each method among paired successes. The fit nearest each median appears below. "
+                "The two IDs can differ. Individual reports show the lower and upper quartiles.")
+            for t, d in SETTINGS:
+                row = figures[t, d, p, s, 50]
+                recovery_row(row, f"{setting_name(t,d)}" + rf" \enspace {row[1].matched_pairs} pairs")
+            note(r"Under each fit, $R$ is its observed recovery score and $L$ is its leakage. "
+                 "An interpolated median can differ from the closest observed score.")
+        note(r"\textcolor[HTML]{184C86}{\textbf{Blue} $-1$} \quad White $0$ \quad "
+             r"\textcolor[HTML]{A21837}{\textbf{Red} $+1$} \quad Black outlines mark the planted region. "
+             "Colors use each map's peak absolute value. Scores use the unscaled maps. "
+             "The top edge is the high-$y$ side.")
+
+
+def setting_report(t, d, work, examples):
+    figures = score_figures(work, [(t, d)], examples)
     f = subset(t, d)
     ids = {p: common_ids(f, p) for p in PROFILES}
     diff = pairs(f)
@@ -253,10 +392,9 @@ def setting_report(t, d, work):
         raise ValueError("Review the paired conclusion")
     sheet("Spatial recovery from 25 possessions")
     add(rf"{{\large\sffamily {t} tracking samples per draw $\cdot$ {d:,} possession draws per bootstrap}}")
-    add("How well can a model reconstruct a scoring pattern from the path of the ball? "
-        "We used real trajectories from ten Toronto Raptors games and generated outcomes "
-        "from four known spatial patterns. Each repetition starts with 25 distinct possessions.")
-    targets(work)
+    add("We used real trajectories from ten Toronto Raptors games and simulated scoring "
+        "outcomes from four planted patterns. Each repetition used 25 distinct possessions.")
+    opening_map(figures, t, d)
     key(r"\textbf{Recovery.} Total variation logistic regression tuned by the quantile universal "
         "threshold (QUT) had a higher median recovery score than thin-plate splines in all eight "
         "profile and sampling comparisons on common successful repetitions.")
@@ -274,9 +412,8 @@ def setting_report(t, d, work):
         "on success. The threshold was exceeded in all 800 planted and all 800 null runs, "
         "so exceedance did not distinguish the two conditions.")
     sub("Guide to the supplement")
-    add("Pages 2 and 3 explain sampling and scoring. Pages 4 and 5 compare the methods "
-        "and sampling schemes. Pages 6 through 13 show the spatial maps. The remaining "
-        "tables cover calibration, runtime, sensitivity and reproducibility.")
+    add("Design and scores, pp. 2--5. Recovery quartiles, pp. 6--13. Paired maps, "
+        "pp. 14--21. Diagnostics and reproducibility, pp. 22--26.")
     sheet("Simulation design")
     sub("Sampling from observed trajectories")
     add(r"""The source pool contains 820 possessions in ten games. Uniform sampling selects 25
@@ -294,6 +431,7 @@ Odd repetition IDs draw 13 high and 12 low exposures. Even IDs reverse the split
         "Both methods use the same inputs within a scheme. The experiment repeats 100 times "
         "for each profile and scheme.")
     sheet("How to read the recovery scores")
+    targets(work)
     add(r"\input{metrics.tex}")
     sheet("Recovery on common repetitions")
     add("Within each profile the same IDs contribute to all four rows. The table reports "
@@ -323,11 +461,12 @@ Odd repetition IDs draw 13 high and 12 low exposures. Even IDs reverse the split
     note("Each entry subtracts the uniform median from the balanced median on the common "
          "IDs, before rounding. Leakage is measured in percentage points (pp). "
          "A positive recovery change or negative leakage change favors balanced sampling.")
-    sub("How to read the maps that follow")
-    add("Within each profile and scheme, rank the common repetitions by the mean of "
-        "the two estimators' whole-grid cosines. The five examples show the 5th, 25th, "
-        "50th, 75th and 95th percentiles. These are ranks of repetitions, not uncertainty "
-        "bounds for individual sectors. A shared ID across schemes can use different possessions.")
+    sub("Two ways to compare the maps")
+    add("Pages 6--13 select each method's recovery quartiles within a scheme using IDs "
+        "where both methods succeeded. Each fit summarizes 1,000 bootstraps. "
+        "Pages 14--21 hold the repetition fixed and rank common IDs by the mean of the "
+        "two cosines. These percentiles describe variation across repetitions.")
+    quantile_atlas(figures, (t, d))
     atlas(t, d, f, ids, work)
     sheet("Calibration under a constant probability")
     add(r"""Under the simulation null each source possession scores with probability $0.30$.
@@ -463,7 +602,8 @@ def setting_name(t, d):
     return f"{t} / {d:,}"
 
 
-def comparison(work):
+def comparison(work, examples):
+    figures = score_figures(work, SETTINGS, examples)
     sheet("Comparing four resampling settings")
     add(r"{\large\sffamily Spatial recovery from 25 Toronto Raptors possessions per repetition}")
     add("How does resampling affect the recovery of a known spatial scoring pattern? "
@@ -472,7 +612,7 @@ def comparison(work):
     key(r"\textbf{Recovery.} The median paired advantage for QUT ranged from 0.137 to 0.315 "
         "across the 32 combinations of profile, sampling scheme and setting. "
         "Among the 2,687 pairs in which both methods succeeded, the median advantage was 0.208.")
-    targets(work)
+    opening_map(figures, 100, 1000, comparison=True)
     sub("Completion by setting")
     rows = []
     for t,d in SETTINGS:
@@ -489,6 +629,8 @@ def comparison(work):
     add("The QUT statistic exceeded the threshold in all 3,200 planted and all 3,200 "
         "constant-probability runs. These results show how closely each fitted map resembles "
         "a known target. Exceedance alone failed to distinguish signal from the null.")
+    note("Pages 6--9 compare profiles numerically. Pages 10--17 show median recovery maps "
+         "for every profile, sampling scheme and setting.")
     sheet("Design and matching rules")
     add("Each repetition draws 25 distinct possessions from 820 eligible possessions in "
         "ten games. We study four profiles, two sampling schemes and four settings. "
@@ -508,6 +650,7 @@ def comparison(work):
     key("The median of paired changes summarizes a typical within-ID difference. Subtracting "
         "the two group medians instead summarizes a shift between distributions. These can differ.")
     sheet("How to read the recovery scores")
+    targets(work)
     add(r"\input{metrics.tex}")
     sheet("Recovery and runtime across settings")
     add("Increasing possession draws from 500 to 1,000 lowered the median paired QUT score "
@@ -585,11 +728,13 @@ A map can exceed this threshold while aligning poorly with the planted pattern."
         note("The last two columns give leakage changes in percentage points. Each change is "
              "the median of balanced minus uniform values for IDs with all four fits. The "
              "individual setting reports also show differences between group medians.")
+    quantile_atlas(figures)
     sources(SETTINGS)
 
 
 def build(output, compile_tex):
     output.mkdir(parents=True, exist_ok=True)
+    examples = prepare_quantile_maps()
     for t,d in SETTINGS + [(0,0)]:
         work = output / f"tex-{t}-{d}"
         work.mkdir(exist_ok=True)
@@ -597,11 +742,11 @@ def build(output, compile_tex):
         if t:
             stem = f"Tracking_{t}_Bootstrap_{d}_simulation_results"
             setting = f"{t} samples / {d:,} draws"
-            setting_report(t, d, work)
+            setting_report(t, d, work, examples)
         else:
             stem = "25_source_possession_simulation_comparison"
             setting = "Four resampling settings"
-            comparison(work)
+            comparison(work, examples)
         for source in ["supplement.tex", "metrics.tex"]:
             shutil.copyfile(HERE / source, work / source)
         main = (r"\def\setting{" + setting + "}\n" + r"\def\reporttitle{Spatial recovery / "
